@@ -744,6 +744,7 @@ static inline bool mqttCtrlCommandAllowed(const char* command, size_t len, bool 
     { "powersaving", false },      // powersaving on/off
     { "clock", false },            // the clock, and `clock sync` to the node's own now
     { "rekey", false },            // a new command key offered by the one in use (mqttCtrlRekeyParse)
+    { "filter", false },           // lou-21: the forwarding filter, rules read, added and switched
     // Exact: the bare command and nothing else.
     { "ver", true },
     { "reboot", true },

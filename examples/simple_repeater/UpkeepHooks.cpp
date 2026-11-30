@@ -208,6 +208,9 @@ uint32_t Fork::stretchDelay(uint32_t delay_ms) {
 
 bool Fork::allowForward(const mesh::Packet* packet) {
   if (_cutoff.cut) return false;
+#ifdef FORK_FILTER
+  if (filterDropsForward(packet)) return false;
+#endif
   if (packet->isRouteFlood() && packet->getPayloadType() == PAYLOAD_TYPE_ADVERT &&
       packet->payload_len >= UPKEEP_ADVERT_KEY_LEN) {
     return upkeepAdvertAllowed(&_adverts, packet->payload, _mesh._ms->getMillis() / 1000,

@@ -1027,6 +1027,13 @@ TEST(Denylist, OtaCheckAndOtaUpdateAreAdmittedBareOnly) {
   EXPECT_FALSE(allowed("ota branch dev"));
 }
 
+TEST(Denylist, TheForwardingFilterTravels) {
+  EXPECT_TRUE(allowed("filter"));
+  EXPECT_TRUE(allowed("filter add type=advert hops>3"));
+  EXPECT_TRUE(allowed("filter on 1"));
+  EXPECT_FALSE(allowed("filterx"));
+}
+
 TEST(Advert, OnePerThirtyMinutesFloodOrZeroHop) {
   EXPECT_TRUE(mqttCtrlIsAdvert("advert", 6));
   EXPECT_TRUE(mqttCtrlIsAdvert("advert.zerohop", 14));
@@ -1761,6 +1768,7 @@ static const char* const known_commands[] = {
   "set repeat off", "set freq 869.6", "set radio.rxgain 1", "set tx 20", "set extra.sf 1",
   "set dutycycle 10", "tempradio 869 62.5 8 8", "advert", "alert test", "set advert.interval 1",
   "time 1900000000", "log", "stats-core", "floodscan", "set", "get",
+  "filter", "filter add type=advert hops>3", "filter on 1", "filterx",
 };
 
 // test/data/command-verdicts.txt is the arrc image's (with auto-reply, as every release

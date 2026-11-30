@@ -7,6 +7,7 @@
 #include <helpers/UpkeepLogic.h>
 #include <helpers/MeshClockLogic.h>
 #include <helpers/AdvertDataHelpers.h>
+#include <helpers/FilterLogic.h>
 #ifdef WITH_AUTO_REPLY
   #include "AutoReply.h"
 #endif
@@ -39,6 +40,10 @@
 #if !defined(NO_FORK_UPKEEP) && !defined(NO_FORK_RETX)
   #define FORK_RETX 1
 #endif
+// The forwarding filter (FilterHooks.cpp), asked at the end of allowForward; NO_FORK_FILTER.
+#if !defined(NO_FORK_UPKEEP) && !defined(NO_FORK_FILTER)
+  #define FORK_FILTER 1
+#endif
 
 class MyMesh;
 #ifdef WITH_MQTT_BRIDGE
@@ -69,6 +74,14 @@ class Fork {
   uint16_t _cutoff_mv = 0;                     // the last reading
   unsigned long _advert_spread_for = 0;        // the flood advert timer as last pushed back
   UpkeepAdverts _adverts = {};
+#ifdef FORK_FILTER
+  FilterRule _filter[FILTER_RULES] = {};
+
+  void filterBegin();
+  void filterSave();
+  bool filterDropsForward(const mesh::Packet* packet);
+  bool handleFilterCommand(char* command, char* reply);
+#endif
 #ifdef FORK_RETX
   UpkeepLoad _load = {};                       // the channel's busy share (retx.stretch)
   UpkeepPending _pending = {};                 // copies heard of floods held to retransmit (retx.dups)
