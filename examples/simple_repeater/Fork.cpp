@@ -2,6 +2,7 @@
 #include <helpers/ForkText.h>
 
 void Fork::begin(FILESYSTEM* fs) {
+  upkeepBegin();
 #ifdef WITH_MQTT_BRIDGE
   otaBegin();
 #endif
@@ -61,6 +62,7 @@ void Fork::loop() {
 #ifdef FORK_ANNOUNCE
   loopAnnounce();
 #endif
+  loopUpkeep();
 }
 
 #if defined(WITH_AUTO_REPLY) || defined(WITH_MQTT_COMMAND)
@@ -106,6 +108,7 @@ bool Fork::handleCommand(uint32_t sender_timestamp, char* command, char* reply, 
 #ifdef WITH_MQTT_BRIDGE
   if (handleOtaCommand(command, reply)) return true;
 #endif
+  if (handleUpkeepCommand(command, reply)) return true;
 #ifdef WITH_MQTT_COMMAND
   if (handleMqttCommand(sender_timestamp, mesh_admin, command, reply)) return true;
 #endif

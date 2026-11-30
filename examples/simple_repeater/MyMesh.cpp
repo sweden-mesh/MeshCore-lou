@@ -519,7 +519,7 @@ bool MyMesh::allowPacketForward(const mesh::Packet *packet) {
       return false;
     }
   }
-  return true;
+  return fork.allowForward(packet);
 }
 
 const char *MyMesh::getLogDateTime() {

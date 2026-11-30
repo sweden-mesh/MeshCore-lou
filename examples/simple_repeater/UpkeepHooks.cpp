@@ -1,0 +1,197 @@
+// Upkeep (docs/upkeep.md, helpers/UpkeepLogic.h): the battery cut-off, the radio watchdog of
+// the images without Wi-Fi, the spread of the node's own flood advert and the per-sender
+// advert limit. In every image; the settings are the file /upkeep.
+#include "MyMesh.h"
+#include <helpers/UpkeepLogic.h>
+
+#define UPKEEP_CONFIG_FILE  "/upkeep"
+
+// Same shape as AutoReply's and MqttControl's: the filesystem call differs per platform.
+static File openRead(FILESYSTEM* fs, const char* filename) {
+  #if defined(RP2040_PLATFORM)
+    return fs->open(filename, "r");
+  #else
+    return fs->open(filename);
+  #endif
+}
+
+static File openWrite(FILESYSTEM* fs, const char* filename) {
+  #if defined(NRF52_PLATFORM) || defined(STM32_PLATFORM)
+    fs->remove(filename);
+    return fs->open(filename, FILE_O_WRITE);
+  #elif defined(RP2040_PLATFORM)
+    return fs->open(filename, "w");
+  #else
+    return fs->open(filename, "w", true);
+  #endif
+}
+
+void Fork::upkeepBegin() {
+  upkeepConfigDefaults(&_upkeep);
+  if (!_mesh._fs->exists(UPKEEP_CONFIG_FILE)) return;
+  File file = openRead(_mesh._fs, UPKEEP_CONFIG_FILE);
+  if (!file) return;
+  uint8_t buf[UPKEEP_CONFIG_BYTES];
+  size_t len = file.read(buf, sizeof(buf));
+  file.close();
+  upkeepConfigDecode(buf, len, &_upkeep);
+}
+
+void Fork::upkeepSave() {
+  uint8_t buf[UPKEEP_CONFIG_BYTES];
+  size_t len = upkeepConfigEncode(&_upkeep, buf, sizeof(buf));
+  File file = openWrite(_mesh._fs, UPKEEP_CONFIG_FILE);
+  if (file) {
+    file.write(buf, len);
+    file.close();
+  }
+}
+
+void Fork::loopUpkeep() {
+  const uint32_t now = _mesh._ms->getMillis();
+
+  if ((int32_t)(now - _cutoff_next) >= 0) {
+    _cutoff_next = now + UPKEEP_CUTOFF_PERIOD_MS;
+    _cutoff_mv = board.getBattMilliVolts();
+    if (upkeepCutoffReading(&_cutoff, _upkeep.cutoff, _cutoff_mv, _upkeep.stop_mv, _upkeep.resume_mv)) {
+      _cutoff_since = now;
+      MESH_DEBUG_PRINTLN("upkeep: battery %u mV, forwarding %s", (uint32_t)_cutoff_mv,
+                         _cutoff.cut ? "stopped" : "again");
+    }
+  }
+
+  // The timer upstream sets after each flood advert, pushed back once each time it is set.
+  if (_mesh.next_flood_advert != 0 && _mesh.next_flood_advert != _advert_spread_for) {
+    _mesh.next_flood_advert += upkeepSpreadMs(_upkeep.spread_min, _mesh._prefs.flood_advert_interval,
+                                              _mesh.getRNG()->nextInt(0, 0x7FFFFFFF));
+    _advert_spread_for = _mesh.next_flood_advert;
+  }
+
+#ifndef WITH_MQTT_BRIDGE
+  const uint32_t heard = radio_driver.getPacketsRecv() + radio_driver.getPacketsRecvErrors();
+  if (!_watch_started) {
+    upkeepWatchStart(&_watch, now, heard);
+    _watch_started = true;
+  }
+  const uint8_t action = upkeepWatchStep(&_watch, now, heard, _upkeep.watchdog_min);
+  if (action == UPKEEP_WATCH_RESET) {
+    MESH_DEBUG_PRINTLN("upkeep: nothing heard for %u min, radio reset",
+                       (uint32_t)((now - _watch.heard_ms) / 60000));
+    radio_driver.resetAGC();
+  } else if (action == UPKEEP_WATCH_RESTART) {
+    MESH_DEBUG_PRINTLN("upkeep: nothing heard for %u min after a radio reset, restarting",
+                       (uint32_t)((now - _watch.heard_ms) / 60000));
+    board.reboot();
+  }
+#endif
+}
+
+bool Fork::allowForward(const mesh::Packet* packet) {
+  if (_cutoff.cut) return false;
+  if (packet->isRouteFlood() && packet->getPayloadType() == PAYLOAD_TYPE_ADVERT &&
+      packet->payload_len >= UPKEEP_ADVERT_KEY_LEN) {
+    return upkeepAdvertAllowed(&_adverts, packet->payload, _mesh._ms->getMillis() / 1000,
+                               _upkeep.advert_limit);
+  }
+  return true;
+}
+
+bool Fork::handleUpkeepCommand(char* command, char* reply) {
+  const uint32_t now = _mesh._ms->getMillis();
+  uint32_t v;
+
+  if (strcmp(command, "get cutoff") == 0) {
+    int n = sprintf(reply, "> %s, stop %u mV, resume %u mV", _upkeep.cutoff ? "on" : "off",
+                    _upkeep.stop_mv, _upkeep.resume_mv);
+    if (_cutoff.cut) {
+      n += sprintf(&reply[n], ", forwarding stopped %u min ago", (unsigned)((now - _cutoff_since) / 60000));
+    }
+    if (_cutoff_mv != 0) sprintf(&reply[n], ", battery %u mV", _cutoff_mv);
+    else sprintf(&reply[n], ", no battery reading");
+    return true;
+  }
+  if (strcmp(command, "get cutoff.stop") == 0 || strcmp(command, "get cutoff.resume") == 0) {
+    sprintf(reply, "> %u", command[11] == 's' ? _upkeep.stop_mv : _upkeep.resume_mv);
+    return true;
+  }
+  if (strcmp(command, "set cutoff on") == 0 || strcmp(command, "set cutoff off") == 0) {
+    _upkeep.cutoff = command[12] == 'n';
+    upkeepSave();
+    _cutoff_next = now;
+    strcpy(reply, "OK");
+    return true;
+  }
+  if (memcmp(command, "set cutoff.stop ", 16) == 0 || memcmp(command, "set cutoff.resume ", 18) == 0) {
+    const bool stop = command[11] == 's';
+    if (!upkeepParseNumber(&command[stop ? 16 : 18], UPKEEP_MV_MIN, UPKEEP_MV_MAX, &v) ||
+        !upkeepThresholdsOk(stop ? v : _upkeep.stop_mv, stop ? _upkeep.resume_mv : v)) {
+      sprintf(reply, "Err - use: set cutoff.%s <%d-%d>, mV, stop below resume", stop ? "stop" : "resume",
+              UPKEEP_MV_MIN, UPKEEP_MV_MAX);
+      return true;
+    }
+    if (stop) _upkeep.stop_mv = (uint16_t)v;
+    else _upkeep.resume_mv = (uint16_t)v;
+    upkeepSave();
+    _cutoff_next = now;
+    strcpy(reply, "OK");
+    return true;
+  }
+  if (memcmp(command, "set cutoff", 10) == 0) {
+    strcpy(reply, "Err - use: set cutoff on|off, set cutoff.stop <mV>, set cutoff.resume <mV>");
+    return true;
+  }
+
+#ifndef WITH_MQTT_BRIDGE
+  if (strcmp(command, "get watchdog") == 0) {
+    if (_upkeep.watchdog_min == 0) {
+      sprintf(reply, "> off, %u radio resets", _watch.resets);
+    } else {
+      sprintf(reply, "> %u min at least, limit now %u min, nothing heard for %u min, %u radio resets",
+              _upkeep.watchdog_min, (unsigned)(upkeepWatchLimit(&_watch, _upkeep.watchdog_min) / 60000),
+              (unsigned)((now - _watch.heard_ms) / 60000), _watch.resets);
+    }
+    return true;
+  }
+  if (memcmp(command, "set watchdog", 12) == 0) {
+    if (command[12] != ' ' || !upkeepParseNumber(&command[13], 0, UPKEEP_WATCH_MIN_MAX, &v)) {
+      sprintf(reply, "Err - use: set watchdog <0-%d>, minutes at least, 0 = off", UPKEEP_WATCH_MIN_MAX);
+      return true;
+    }
+    _upkeep.watchdog_min = (uint16_t)v;
+    upkeepSave();
+    strcpy(reply, "OK");
+    return true;
+  }
+#endif
+
+  if (strcmp(command, "get advert.spread") == 0) {
+    sprintf(reply, "> %u", _upkeep.spread_min);
+    return true;
+  }
+  if (memcmp(command, "set advert.spread", 17) == 0) {
+    if (command[17] != ' ' || !upkeepParseNumber(&command[18], 0, UPKEEP_SPREAD_MAX, &v)) {
+      sprintf(reply, "Err - use: set advert.spread <0-%d>, minutes", UPKEEP_SPREAD_MAX);
+      return true;
+    }
+    _upkeep.spread_min = (uint16_t)v;
+    upkeepSave();
+    strcpy(reply, "OK");
+    return true;
+  }
+  if (strcmp(command, "get advert.limit") == 0) {
+    if (_upkeep.advert_limit == 0) strcpy(reply, "> off");
+    else sprintf(reply, "> %u per sender in 12 h, %u dropped", _upkeep.advert_limit, (unsigned)_adverts.dropped);
+    return true;
+  }
+  if (memcmp(command, "set advert.limit", 16) == 0) {
+    if (command[16] != ' ' || !upkeepParseNumber(&command[17], 0, 255, &v)) {
+      strcpy(reply, "Err - use: set advert.limit <0-255>, flood adverts per sender in 12 h, 0 = off");
+      return true;
+    }
+    _upkeep.advert_limit = (uint8_t)v;
+    upkeepSave();
+    strcpy(reply, "OK");
+    return true;
+  }
+  return false;
+}
