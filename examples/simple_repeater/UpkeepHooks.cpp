@@ -103,11 +103,27 @@ mesh::Packet* Fork::stampAdvert(mesh::Packet* pkt) {
   memcpy(&clock, ts, 4);
   const uint32_t stamp = upkeepAdvertStamp(clock, _stamp_saved, _stamp_last);
   _stamp_last = stamp;
-  if (stamp != clock) {
+  uint8_t* sig = ts + 4;
+  uint8_t* app_data = sig + SIGNATURE_SIZE;
+  int app_len = pkt->payload_len - PUB_KEY_SIZE - 4 - SIGNATURE_SIZE;
+  bool tagged = false;
+#ifdef FORK_MESH_CLOCK
+  // The owner's mesh clock (helpers/MeshClockLogic.h): a set clock tells the owner's nodes.
+  uint8_t cmd_key[PUB_KEY_SIZE];
+  if (_upkeep.clock_mesh && meshClockOffers(stamp) && commandKey(cmd_key)) {
+    uint8_t tagged_data[MAX_ADVERT_DATA_SIZE];
+    size_t n = meshClockAddTag(app_data, app_len, meshClockTagOf(cmd_key, _mesh.self_id.pub_key, stamp),
+                               tagged_data, sizeof(tagged_data));
+    if (n > 0) {
+      memcpy(app_data, tagged_data, n);
+      app_len = (int)n;
+      pkt->payload_len = PUB_KEY_SIZE + 4 + SIGNATURE_SIZE + n;
+      tagged = true;
+    }
+  }
+#endif
+  if (stamp != clock || tagged) {
     // The signature covers key, timestamp and app data (Mesh::createAdvert): sign again.
-    uint8_t* sig = ts + 4;
-    const uint8_t* app_data = sig + SIGNATURE_SIZE;
-    const int app_len = pkt->payload_len - PUB_KEY_SIZE - 4 - SIGNATURE_SIZE;
     uint8_t message[PUB_KEY_SIZE + 4 + MAX_ADVERT_DATA_SIZE];
     memcpy(message, pkt->payload, PUB_KEY_SIZE);
     memcpy(&message[PUB_KEY_SIZE], &stamp, 4);
@@ -125,6 +141,39 @@ mesh::Packet* Fork::stampAdvert(mesh::Packet* pkt) {
   }
   return pkt;
 }
+
+#ifdef FORK_MESH_CLOCK
+bool Fork::commandKey(uint8_t key[PUB_KEY_SIZE]) {
+  const char* hex = _mqtt_control.pubkey();
+  return strlen(hex) == PUB_KEY_SIZE * 2 && mesh::Utils::fromHex(key, PUB_KEY_SIZE, hex);
+}
+
+uint16_t Fork::meshClockTagOf(const uint8_t* command_key, const uint8_t* node_key, uint32_t timestamp) {
+  uint8_t msg[MESH_CLOCK_TAG_INPUT], hash[2];
+  mesh::Utils::sha256(hash, sizeof(hash), msg, (int)meshClockTagInput(command_key, node_key, timestamp, msg));
+  return (uint16_t)(hash[0] | (hash[1] << 8));
+}
+
+// An advert heard, its signature checked (Mesh::onAdvertRecv): one of the owner's nodes with a
+// set clock gives this node its time. An Observer image keeps to its time server once it has one.
+void Fork::onAdvert(const mesh::Identity& id, uint32_t timestamp, const uint8_t* app_data, size_t len) {
+  if (!_upkeep.clock_mesh || len < 3 || (app_data[0] & ADV_FEAT1_MASK) == 0 || id.matches(_mesh.self_id)) return;
+  const uint32_t clock = _mesh.getRTCClock()->getCurrentTime();
+  const uint32_t take = meshClockTake(clock, timestamp);
+  if (take == 0 || (FORK_UPLINK && clock >= MESH_CLOCK_FLOOR)) return;
+  uint8_t cmd_key[PUB_KEY_SIZE];
+  if (!commandKey(cmd_key)) return;
+  const size_t at = 1 + ((app_data[0] & ADV_LATLON_MASK) ? 8 : 0);
+  if (at + 2 > len) return;
+  const uint16_t tag = (uint16_t)(app_data[at] | (app_data[at + 1] << 8));
+  if (tag != meshClockTagOf(cmd_key, id.pub_key, timestamp)) return;
+  _mesh.getRTCClock()->setCurrentTime(take);
+  _clock_taken++;
+  memcpy(_clock_from, id.pub_key, sizeof(_clock_from));
+  MESH_DEBUG_PRINTLN("upkeep: clock %u -> %u from the owner's %02X%02X%02X%02X", clock, take,
+                     (uint32_t)id.pub_key[0], (uint32_t)id.pub_key[1], (uint32_t)id.pub_key[2], (uint32_t)id.pub_key[3]);
+}
+#endif
 
 bool Fork::allowForward(const mesh::Packet* packet) {
   if (_cutoff.cut) return false;
@@ -204,6 +253,24 @@ bool Fork::handleUpkeepCommand(char* command, char* reply) {
   }
 #endif
 
+#ifdef FORK_MESH_CLOCK
+  if (strcmp(command, "get clock.mesh") == 0) {
+    int n = sprintf(reply, "> %s, %u times", _upkeep.clock_mesh ? "on" : "off", (unsigned)_clock_taken);
+    if (_clock_taken) sprintf(&reply[n], ", last from %02X%02X%02X%02X", _clock_from[0], _clock_from[1],
+                              _clock_from[2], _clock_from[3]);
+    return true;
+  }
+  if (memcmp(command, "set clock.mesh", 14) == 0) {
+    if (strcmp(&command[14], " on") != 0 && strcmp(&command[14], " off") != 0) {
+      strcpy(reply, "Err - use: set clock.mesh on|off");
+      return true;
+    }
+    _upkeep.clock_mesh = command[16] == 'n';
+    upkeepSave();
+    strcpy(reply, "OK");
+    return true;
+  }
+#endif
   if (strcmp(command, "get advert.spread") == 0) {
     sprintf(reply, "> %u", _upkeep.spread_min);
     return true;

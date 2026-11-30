@@ -86,3 +86,24 @@ the node stopped updating it. Now the node keeps the newest timestamp it has sen
 written at most once an hour, and while its clock was never set it sends one an hour past that;
 and it never sends a timestamp at or below the one before it since boot. A node whose clock is set
 sends its clock. No setting: it only ever changes what an advert would otherwise carry.
+
+## The owner's mesh clock
+
+A node without a time server has no clock after a power cut. From lou-21 it takes the time from
+the adverts of its owner's other nodes, and from nobody else (operator 2026-11-30). A node whose
+clock is set, with the command plane and a command key, puts a two-byte tag in its adverts: the
+first two bytes of SHA-256(`mcc3/clock|`, the command key, its own key, the advert's timestamp),
+in the advert's Feat1 field, which every MeshCore parser reads and skips. Only a node with the same
+command key can make or check it. A node that hears such an advert takes its time while its own
+clock was never set (before 2026-11-01: an nRF52's 2024, an ESP32's 1 March 2026), and once it is
+set, only forward and only by more than two minutes; a clock that is ahead comes back by the
+owner's signed `time`. An Observer image takes it only until its time server has answered. A node
+whose name and position fill the advert has no room for the tag and offers none. No new packets:
+the tag rides the adverts the node sends anyway. Images without the command plane have no command
+key and neither offer nor take; nor does the Wio-E5 mini's `rc` image, for want of flash
+(`NO_FORK_MESH_CLOCK`).
+
+```
+get clock.mesh             > on, 2 times, last from 4AC61A7F
+set clock.mesh on|off      both offering and taking
+```

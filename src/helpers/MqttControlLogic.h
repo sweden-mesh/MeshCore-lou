@@ -682,9 +682,10 @@ static inline bool mqttCtrlCommandDenied(const char* command, size_t len) {
     // node's own advert, exactly `advert` or `advert.zerohop`, one per 30 minutes (operator
     // 2026-11-30, mqttCtrlAdvertWait).
     "alert", "set advert.interval", "set flood.advert.interval",
-    // the clock: expiry is judged against it. `time <epoch>` steps it forward by
-    // any amount; `clock sync` steps it to the node's own now and is harmless. The mesh
-    // road alone admits a `time <epoch>` that agrees with its own expiry (mqttCtrlMeshClockStep).
+    // the clock: expiry is judged against it. `clock sync` steps it to the node's own now
+    // and is harmless. A `time <epoch>` that agrees with its own signed expiry is admitted on
+    // both roads before this list is read, and sets the clock either way (mqttCtrlMeshClockStep;
+    // lou-20 the mesh road and forward only).
     "time",
     // serial-only already (sender_timestamp == 0); listed so the two gates agree.
     "log", "stats-core", "stats-packets", "stats-radio", "stats-radio-diag",
@@ -788,11 +789,19 @@ static inline bool mqttCtrlIsTransmitCommand(const char* command, size_t len) {
 // so belongs to the firmware. Runs the order from the ADR, stopping at the first
 // refusal. The caller opens the seal and checks the signature before this call, then
 // persists the counter, then executes.
+static inline bool mqttCtrlMeshClockStep(const char* command, size_t len, uint32_t* epoch);
+static inline MqttCtrlResult mqttCtrlMeshCheckClockStep(uint32_t epoch, uint32_t expiry);
+
 static inline MqttCtrlResult mqttCtrlAuthorise(const MqttCtrlEnvelope* env,
                                                uint32_t last_counter, uint32_t now,
                                                bool auto_reply) {
   if (env == NULL) return MQTTCTRL_ERR_EMPTY;
   if (!mqttCtrlCounterAccepted(last_counter, env->counter)) return MQTTCTRL_ERR_REPLAY;
+  // `time <epoch>`, judged by its own expiry as on the mesh road (lou-21, operator 2026-11-30).
+  uint32_t step = 0;
+  if (mqttCtrlMeshClockStep(env->command, env->command_len, &step)) {
+    return mqttCtrlMeshCheckClockStep(step, env->expiry);
+  }
 
   MqttCtrlResult expiry = mqttCtrlCheckExpiry(now, env->expiry);
   if (expiry != MQTTCTRL_OK) return expiry;
@@ -1085,10 +1094,11 @@ static inline MqttCtrlResult mqttCtrlMeshCheckExpiry(uint32_t now, uint32_t expi
   return mqttCtrlCheckExpiry(now, expiry);
 }
 
-// `time <epoch>` over the mesh road mends a clock that is behind (operator 2026-11-24: nodes
-// without Wi-Fi run weeks and years behind, and then refuse every command as expiry-too-far
-// with no way back but a visit). The epoch is all digits and a synced-looking time; the CLI
-// itself only ever steps the clock forward.
+// `time <epoch>` mends a clock that is behind (operator 2026-11-24: nodes without Wi-Fi run
+// weeks and years behind, and then refuse every command as expiry-too-far with no way back but
+// a visit) or ahead (2026-11-30, lou-21: either road, either direction). The epoch is all digits
+// and a synced-looking time. The plane sets the clock itself (Fork::ControlLink::runCommand):
+// the CLI's `time` only ever steps forward.
 static inline bool mqttCtrlMeshClockStep(const char* command, size_t len, uint32_t* epoch) {
   if (command == NULL || len < 6 || len > 15 || strncmp(command, "time ", 5) != 0) return false;
   uint32_t v = 0;
@@ -1106,8 +1116,8 @@ static inline bool mqttCtrlMeshClockStep(const char* command, size_t len, uint32
 // A clock step is judged by its own word, not by the clock it is sent to mend: the time it
 // names must sit at or before its own signed expiry, by no more than the plane ever allows.
 // So the owner's tool, which signs "now" and an expiry minutes later, passes on a node years
-// behind; a step to some far time needs an expiry signed out there too. The counter above
-// still refuses every replay, and nothing here can move a clock back.
+// behind or ahead; a step to some far time needs an expiry signed out there too. The counter
+// still refuses every replay, so an old step cannot be sent again to move the clock back.
 static inline MqttCtrlResult mqttCtrlMeshCheckClockStep(uint32_t epoch, uint32_t expiry) {
   if (expiry < epoch) return MQTTCTRL_ERR_EXPIRED;
   if (expiry - epoch > MQTTCTRL_MAX_FUTURE_SECS) return MQTTCTRL_ERR_FUTURE;

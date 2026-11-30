@@ -223,11 +223,13 @@ static inline bool upkeepAdvertStampSave(uint32_t stamp, uint32_t saved) {
 
 // ---- settings -----------------------------------------------------------------------------
 //
-// /upkeep, version 1: version, cutoff on, stop mV, resume mV, watchdog minutes, spread minutes,
-// advert limit; little-endian. A file that is short or of an unknown version leaves the
+// /upkeep, version 2: version, cutoff on, stop mV, resume mV, watchdog minutes, spread minutes,
+// advert limit, the owner's mesh clock on (MeshClockLogic.h); little-endian. Version 1 is the
+// same without the last byte. A file that is short or of an unknown version leaves the
 // defaults, and a value out of range takes its default.
-#define UPKEEP_CONFIG_VERSION   1
-#define UPKEEP_CONFIG_BYTES     11
+#define UPKEEP_CONFIG_VERSION   2
+#define UPKEEP_CONFIG_BYTES     12
+#define UPKEEP_CONFIG_V1_BYTES  11
 
 struct UpkeepConfig {
   bool cutoff;
@@ -236,6 +238,7 @@ struct UpkeepConfig {
   uint16_t watchdog_min;
   uint16_t spread_min;
   uint8_t advert_limit;
+  bool clock_mesh;
 };
 
 static inline void upkeepConfigDefaults(UpkeepConfig* c) {
@@ -245,6 +248,7 @@ static inline void upkeepConfigDefaults(UpkeepConfig* c) {
   c->watchdog_min = UPKEEP_WATCH_MIN_DEF;
   c->spread_min = UPKEEP_SPREAD_DEF;
   c->advert_limit = UPKEEP_ADVERT_LIMIT_DEF;
+  c->clock_mesh = true;
 }
 
 static inline bool upkeepThresholdsOk(uint16_t stop_mv, uint16_t resume_mv) {
@@ -261,11 +265,13 @@ static inline size_t upkeepConfigEncode(const UpkeepConfig* c, uint8_t* out, siz
     out[3 + 2 * i] = (uint8_t)(v[i] >> 8);
   }
   out[10] = c->advert_limit;
+  out[11] = c->clock_mesh ? 1 : 0;
   return UPKEEP_CONFIG_BYTES;
 }
 
 static inline bool upkeepConfigDecode(const uint8_t* in, size_t len, UpkeepConfig* c) {
-  if (in == NULL || len < UPKEEP_CONFIG_BYTES || in[0] != UPKEEP_CONFIG_VERSION) return false;
+  if (in == NULL || len < UPKEEP_CONFIG_V1_BYTES || in[0] < 1 || in[0] > UPKEEP_CONFIG_VERSION) return false;
+  if (in[0] == 2 && len < UPKEEP_CONFIG_BYTES) return false;
   uint16_t v[4];
   for (int i = 0; i < 4; i++) v[i] = (uint16_t)(in[2 + 2 * i] | (in[3 + 2 * i] << 8));
   c->cutoff = in[1] != 0;
@@ -276,6 +282,7 @@ static inline bool upkeepConfigDecode(const uint8_t* in, size_t len, UpkeepConfi
   if (v[2] <= UPKEEP_WATCH_MIN_MAX) c->watchdog_min = v[2];
   if (v[3] <= UPKEEP_SPREAD_MAX) c->spread_min = v[3];
   c->advert_limit = in[10];
+  if (in[0] >= 2) c->clock_mesh = in[11] != 0;
   return true;
 }
 
