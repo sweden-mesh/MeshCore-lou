@@ -5,6 +5,8 @@
 #include <helpers/IdentityStore.h>
 #include <helpers/LoginThrottle.h>
 #include <helpers/UpkeepLogic.h>
+#include <helpers/MeshClockLogic.h>
+#include <helpers/AdvertDataHelpers.h>
 #ifdef WITH_AUTO_REPLY
   #include "AutoReply.h"
 #endif
@@ -60,6 +62,13 @@ class Fork {
   UpkeepAdverts _adverts = {};
   uint32_t _stamp_saved = 0;                   // the advert timestamp on flash (/advstamp)
   uint32_t _stamp_last = 0;                    // ... and the last one sent since boot
+#ifdef WITH_MQTT_COMMAND
+  uint16_t _clock_taken = 0;                   // times the owner's mesh clock set this one
+  uint8_t _clock_from[4] = {0};
+
+  bool commandKey(uint8_t key[PUB_KEY_SIZE]);
+  uint16_t meshClockTagOf(const uint8_t* command_key, const uint8_t* node_key, uint32_t timestamp);
+#endif
 #ifndef WITH_MQTT_BRIDGE
   UpkeepWatch _watch;                          // the Observer has its own, radio.watchdog
   bool _watch_started = false;
@@ -283,6 +292,12 @@ public:
 #else
   bool allowForward(const mesh::Packet*) { return true; }
   mesh::Packet* stampAdvert(mesh::Packet* pkt) { return pkt; }
+#endif
+  // Every advert heard, its signature checked (MyMesh::onAdvertRecv): the owner's mesh clock.
+#if !defined(NO_FORK_UPKEEP) && defined(WITH_MQTT_COMMAND)
+  void onAdvert(const mesh::Identity& id, uint32_t timestamp, const uint8_t* app_data, size_t len);
+#else
+  void onAdvert(const mesh::Identity&, uint32_t, const uint8_t*, size_t) { }
 #endif
 
   // The failed-login throttle, around every password login (handleLoginReq).

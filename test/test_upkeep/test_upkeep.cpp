@@ -271,7 +271,7 @@ TEST(UpkeepConfig, ShortUnknownOrOutOfRangeKeepsTheDefaults) {
   upkeepConfigDefaults(&d);
   EXPECT_FALSE(upkeepConfigDecode(buf, sizeof(buf) - 1, &d));
   EXPECT_FALSE(upkeepConfigDecode(NULL, sizeof(buf), &d));
-  buf[0] = 2;
+  buf[0] = 3;
   EXPECT_FALSE(upkeepConfigDecode(buf, sizeof(buf), &d));
   buf[0] = UPKEEP_CONFIG_VERSION;
   buf[2] = 0xFF; buf[3] = 0xFF;                       // stop above resume
@@ -283,6 +283,27 @@ TEST(UpkeepConfig, ShortUnknownOrOutOfRangeKeepsTheDefaults) {
   EXPECT_EQ(UPKEEP_WATCH_MIN_DEF, d.watchdog_min);
   EXPECT_EQ(UPKEEP_SPREAD_DEF, d.spread_min);
   EXPECT_EQ(0u, upkeepConfigEncode(&c, buf, sizeof(buf) - 1));
+}
+
+TEST(UpkeepConfig, VersionOneReadsWithTheMeshClockOn) {
+  UpkeepConfig c;
+  upkeepConfigDefaults(&c);
+  c.clock_mesh = false;
+  c.advert_limit = 4;
+  uint8_t buf[UPKEEP_CONFIG_BYTES];
+  upkeepConfigEncode(&c, buf, sizeof(buf));
+  EXPECT_EQ(0, buf[11]);
+  UpkeepConfig d;
+  upkeepConfigDefaults(&d);
+  ASSERT_TRUE(upkeepConfigDecode(buf, sizeof(buf), &d));
+  EXPECT_FALSE(d.clock_mesh);
+  buf[0] = 1;                                       // a lou-21 file before the mesh clock
+  upkeepConfigDefaults(&d);
+  ASSERT_TRUE(upkeepConfigDecode(buf, UPKEEP_CONFIG_V1_BYTES, &d));
+  EXPECT_TRUE(d.clock_mesh);
+  EXPECT_EQ(4, d.advert_limit);
+  buf[0] = 2;
+  EXPECT_FALSE(upkeepConfigDecode(buf, UPKEEP_CONFIG_V1_BYTES, &d));
 }
 
 TEST(UpkeepConfig, Thresholds) {
