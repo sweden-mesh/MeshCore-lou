@@ -445,7 +445,7 @@ the mesh until someone adds it.
 | `set lat`, `set lon`, `get lat`, `get lon`, `set role`, `set repeat` | position is evidence the whole mesh relies on, and whether a node publishes where it is belongs to its owner per node (the advert), not to a signed read; `repeat off` is how a leaked key would silence a region in ten commands |
 | `set freq`, `set radio*`, `set tx`, `set extra.sf`, `set dutycycle`, `tempradio` | a wrong value takes the node off the mesh with no remote way back |
 | `alert *`, `set advert.interval`, `set flood.advert.interval` | transmissions; `trigger` is a sanctioned transmit, on its own budget. From lou-21 `advert` and `advert.zerohop`, exactly, are admitted too: one remote advert per 30 minutes, flood or zero-hop, refused above that as `rate-limited` with the minutes to wait (operator 2026-11-30) |
-| `time <epoch>` | the clock judges expiry; `time` steps it forward by any amount. `clock sync` steps it to the node's own now and is admitted |
+| `time` | the clock judges expiry. `clock sync` steps it to the node's own now and is admitted; `time <epoch>` that agrees with its own expiry is admitted on both roads from lou-21 ("Mending a clock remotely") |
 | `log`, `stats-*` | serial-only already (`sender_timestamp == 0`); listed so the two gates agree |
 
 What this admits that the allowlist did not: every tuning write (`txdelay`, `rxdelay`, `af`,
@@ -993,19 +993,20 @@ are refused; nothing readable is lost.
 
 Codes are appended to the enum and never renumbered, so a stored result keeps its meaning.
 
-## Mending a clock over the mesh: `time <epoch>`
+## Mending a clock remotely: `time <epoch>`
 
 A node without Wi-Fi has no time source. One whose clock is still at the firmware default
 (before 2025) skips the expiry check and is guarded by the counter alone. One whose clock was set
-once and has since fallen weeks behind refuses every command as `expiry-too-far`. The mesh road
-therefore admits one command the deny list otherwise refuses: `time <epoch>`, all digits.
+once and has since fallen weeks behind refuses every command as `expiry-too-far`, and one that is
+ahead refuses them as `expired`. Both roads therefore admit one command the deny list otherwise
+refuses: `time <epoch>`, all digits (the mesh road from lou-20, MQTT from lou-21).
 
 It is judged by its own word, not by the clock it is sent to mend: the time it names must be at
-or before the command's own signed expiry, by an hour at most. The counter still refuses a
-replay, and the console's `time` only ever moves a clock forward, so a clock that is ahead is
-still a serial visit. Over MQTT `time` stays denied: an Observer node has NTP, and a broker can
-hold a command back. What is left to weigh: whoever holds the command key can push a mesh-only
-node's clock far ahead once, after which the owner's commands expire until someone visits it.
+or before the command's own signed expiry, by an hour at most. From lou-21 the plane sets the
+clock itself, forward or back (operator 2026-11-30), answering `OK - clock back 3600 s` or
+`forward`; the console's `time` still only moves a clock forward. The counter still refuses a
+replay, so an old step cannot move a clock back again. An Observer node's time server corrects
+it again at its next sync. Up to lou-20 the step went forward only and over the mesh only.
 
 ## Replacing the command key without a visit: `rekey`
 

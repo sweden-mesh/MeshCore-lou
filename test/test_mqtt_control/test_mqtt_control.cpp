@@ -1907,10 +1907,19 @@ TEST(MeshRoad, OnlyAWholeClockStepIsOne) {
   }
 }
 
-// Over MQTT the clock stays out of reach: an Observer node has NTP, and a broker could hold a command.
-TEST(MeshRoad, AClockStepOverMqttIsRefused) {
+// From lou-21 over MQTT too, by the same rule, whatever the node's clock says (operator
+// 2026-11-30): a clock that is ahead refuses every other command as expired.
+TEST(MeshRoad, AClockStepOverMqttAgreesWithItsOwnExpiry) {
   Cmd step(9, 1795000150, "time 1795000000");
-  EXPECT_EQ(MQTTCTRL_ERR_NOT_ALLOWED, mqttCtrlAuthorise(&step.env, 0, 1795000000, true));
+  EXPECT_EQ(MQTTCTRL_OK, mqttCtrlAuthorise(&step.env, 0, 1795000000, true));
+  EXPECT_EQ(MQTTCTRL_OK, mqttCtrlAuthorise(&step.env, 0, 1899999999, true));      // a clock years ahead
+  Cmd late(9, 1795000150, "time 1795000151");
+  EXPECT_EQ(MQTTCTRL_ERR_EXPIRED, mqttCtrlAuthorise(&late.env, 0, 1795000000, true));
+  Cmd far(9, 1795003601, "time 1795000000");
+  EXPECT_EQ(MQTTCTRL_ERR_FUTURE, mqttCtrlAuthorise(&far.env, 0, 1795000000, true));
+  EXPECT_EQ(MQTTCTRL_ERR_REPLAY, mqttCtrlAuthorise(&step.env, 9, 1795000000, true));
+  Cmd other(9, 1795000150, "time 12");
+  EXPECT_EQ(MQTTCTRL_ERR_NOT_ALLOWED, mqttCtrlAuthorise(&other.env, 0, 1795000000, true));
 }
 
 // `rekey <43 base64url characters>`: 32 bytes, the whole form, nothing else.

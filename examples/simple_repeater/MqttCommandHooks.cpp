@@ -534,6 +534,16 @@ bool Fork::onPeerPath(mesh::Packet* packet, int peer_idx, const uint8_t* path, u
 }
 
 void Fork::ControlLink::runCommand(uint32_t sender_timestamp, char* command, char* reply) {
+  // A clock step the plane admitted sets the clock either way; the console's `time` would only
+  // go forward (MqttControlLogic.h, mqttCtrlMeshClockStep).
+  uint32_t epoch;
+  if (mqttCtrlMeshClockStep(command, strlen(command), &epoch)) {
+    const uint32_t was = fork._mesh.getRTCClock()->getCurrentTime();
+    fork._mesh.getRTCClock()->setCurrentTime(epoch);
+    const bool back = epoch < was;
+    sprintf(reply, "OK - clock %s %u s", back ? "back" : "forward", (unsigned)(back ? was - epoch : epoch - was));
+    return;
+  }
   fork._mesh.handleCommand(sender_timestamp, command, reply);
 }
 
