@@ -17,7 +17,7 @@
 #endif
 
 
-// Runs an allowlisted command through the node's CLI. An interface rather than a
+// Runs an admitted command through the node's CLI. An interface rather than a
 // direct call on MyMesh, so this class stays free of the application it serves and
 // its tests need no mesh at all.
 struct MqttCommandRunner {
@@ -30,9 +30,10 @@ struct MqttCommandRunner {
  *
  * A login to the broker this rides on costs nothing to make, and any login may
  * publish a command to any node. Nothing here trusts the transport: a command is
- * executed only if it carries an Ed25519 signature by the key set with 'set cmd.pubkey' over the
- * topic and body together, its counter has never been seen before, it has not
- * expired, it is on the allowlist, and the rate limiter still has budget.
+ * executed only if it opens under the key shared with the owner, carries an Ed25519
+ * signature by the key set with 'set cmd.pubkey' over the node's key, the road and the
+ * command, its counter has never been seen before, it has not expired, the deny list
+ * admits it, and the rate limiter still has budget.
  *
  * The decisions are all in src/helpers/MqttControlLogic.h, where they are attacked
  * on the host (test/test_mqtt_control). This class is the state, the key and the I/O.

@@ -432,7 +432,8 @@ repeater's owner, and the list to review is now what is *refused*
 `test/test_mqtt_control`). A command must begin with an admitted verb -- `set`, `get`,
 `region`, `trigger test`, `trigger private`, `neighbor.remove`, `sensor`, `gps`, `powersaving`,
 `clock`, and exactly `ver`, `reboot`, `clkreboot`, `neighbors`, `board`, `memory`,
-`clear stats`, `ota check`, `ota update`, `cmd ping`, `rekey <key>` -- and match nothing below. A verb the CLI grows later does not reach
+`clear stats`, `ota check`, `ota update`, `cmd ping`, from lou-21 `advert` and `advert.zerohop`,
+and the family `rekey` (`rekey <key>`) -- and match nothing below. A verb the CLI grows later does not reach
 the mesh until someone adds it.
 
 | denied | why |
