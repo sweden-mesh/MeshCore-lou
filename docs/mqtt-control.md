@@ -270,7 +270,8 @@ accepted, is gone ([Upgrading to lou-21](#upgrading-to-lou-21)).
   fresh draw of 0.5-1.5, and 5-60 s after a reconnect, a new command key, a new `region home`
   or a new interval, the node publishes one retained message, sealed to its owner and always
   252 characters: its boot counter and sequence, uptime, clock, last counter, interval, which
-  features it has, the mesh road's mode, the command key's fingerprint and how it was set, its
+  features it has, the mesh road's mode, the command key's fingerprint and how it was set, from
+  lou-21 its battery (byte 31: 2500 + 20 × b mV, 0 when the board cannot read it), its
   version, `region home` and name. It is the owner's only way to find its nodes; anyone else
   learns that the node is on the plane and nothing more. None without a command key.
   `set alive.interval <5-1440>` (minutes, default 15), `get alive.interval`; admitted over the

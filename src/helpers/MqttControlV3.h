@@ -454,6 +454,7 @@ struct Mcc3Alive {
   const char* version;
   const char* region;
   const char* name;
+  uint16_t battery_mv;      // 0: no reading
 };
 
 #define MCC3_ALIVE_OLD_SCHEME  0x01    // lou-20 alone set it (its region-keyed topic); reserved, never set
@@ -461,6 +462,15 @@ struct Mcc3Alive {
 #define MCC3_ALIVE_AUTO_REPLY  0x04
 #define MCC3_ALIVE_CLOCK_SET   0x08
 #define MCC3_ALIVE_RELAY       0x10    // relays (`relay own` or `any`, an Observer image)
+
+// The alive message's battery byte (lou-21): 2500 + 20 x b mV, 0 no reading, 255 at 7.6 V or
+// more, a reading under 2520 mV as 1.
+static inline uint8_t mcc3AliveBatteryByte(uint16_t mv) {
+  if (mv == 0) return 0;
+  if (mv < 2520) return 1;
+  const uint32_t b = (mv - 2500u) / 20u;
+  return b > 255 ? 255 : (uint8_t)b;
+}
 
 // The alive message's mesh byte from the plane's own mode numbering (MqttCtrlMeshMode).
 static inline uint8_t mcc3AliveMeshMode(uint8_t mode) {
@@ -486,6 +496,7 @@ static inline size_t mcc3BuildAlive(const uint8_t key[MCC3_KEY_LEN], const uint8
   p[25] = a->mesh;
   memcpy(p + 26, a->fingerprint, 4);
   p[30] = a->via;
+  p[31] = mcc3AliveBatteryByte(a->battery_mv);
   size_t at = 32;
   at += mcc3AlivePutString(p + at, a->version, MCC3_ALIVE_MAX_VERSION, false);
   at += mcc3AlivePutString(p + at, a->region, MCC3_ALIVE_MAX_REGION, true);

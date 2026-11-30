@@ -51,6 +51,14 @@
   ],
   "alive_plaintext": 160,
   "alive_size": 189,
+  "alive_battery": {
+   "at": 31,
+   "base_mv": 2500,
+   "step_mv": 20,
+   "none": 0,
+   "max": 255,
+   "from": 21
+  },
   "max_command": 160,
   "mesh_request": 136,
   "mesh_command_field": 58,
@@ -66,6 +74,11 @@
     193,
     194
    ],
+   "body_subtypes_from": {
+    "lou-21": [
+     194
+    ]
+   },
    "result_plaintext": 256,
    "result_path": 64,
    "max_response": 167,
@@ -84,7 +97,10 @@
     "busy",
     "rate-limited",
     "clock-unset",
-    "send-failed"
+    "send-failed",
+    "guest-cap",
+    "guests-full",
+    "target-cap"
    ],
    "sent": {
     "nothing": 0,
@@ -342,7 +358,7 @@
    }
   },
   {
-   "name": "F2 flood in the region home, a 0xC1 request of 81 bytes; path length 0, so the three bytes in the path field are not a path",
+   "name": "F2 flood in the region home, a 0xC1 request of 81 bytes; path length 0, so the three bytes in the path field are not a path (a lou-20 relay sends it; from lou-21 a relay opens it and answers bad-body)",
    "counter": 10,
    "expiry": 1795000000,
    "flags": 0,
@@ -405,6 +421,43 @@
    "payload": "ZnFyc3R1dnd4eXp7fMOU7PbQ97fQ12TR0QnXUYCsl7nv9J2BdEukIEHndHontdZrjJM5-yjHWP7qkPBQ7IMt99y5MR1kDPNNVl05smANk5NgPUyFBpC6EMk3nWsSAPUn9oM8GIH0TIRHt0p93dGSEh6nHWobzhD0Luo2RY6qsA8oexe2ARt2yHN7zJyNaY86Fszn8VcU3Xq68tOtglqZcrWJYgDfR_Cek35C8oL_DzAuADrh_RdWR5v6iF_w_OZ9v9JrZXWdRI30lmbzF6lOnXSJHEHq7osp9s44FM1PvaAoqL6T4IH_Ipt370K0LAhsbubuY7CP95LqvSYPHf6eYnAOx7KvXib-qRv7c3D-VF00OoueKSlgYt_vXaB_"
   }
  ],
+ "guest_forwards": [
+  {
+   "name": "G1 the owner's guest key through a relay that is not the owner's, flooded in its region home; refused guest-cap",
+   "command_seed": "1112131415161718191A1B1C1D1E1F202122232425262728292A2B2C2D2E2F30",
+   "guest_key_info": "mcc3/guestkey/",
+   "guest_seed": "E6BB3242B97C123E5D9649F5B2BEBA8C232068E8C902EBBD58A87AAC4301899C",
+   "guest_key": "CE91C3FE7050EC6881C9803989768080814ADA7FC90F4E9341F23E8797894852",
+   "relay": "DDE3BCCEC7F3A66A1115F45D720F4DC135C3AE7C4E22DCA38FDB1EFD6A495FF8",
+   "shared_secret": "5F39E9DE5170164E4DEC8F44BA6F3B4EE8EED2B751A6DD518463085CEE4DAD19",
+   "k_gfwd": "9F518025C8CFE00D01F3D63FB7C881C73348D08239B129A442E2D4D3AA05BD4A",
+   "counter": 11,
+   "expiry": 1795000000,
+   "rid": "000102030405060708090A0B0C0D0E0F",
+   "target": "4FD099CCD47D7893DFE9EC24414ECB0D9B5420232AAD30D91C465BE33CBE65C4",
+   "route": 1,
+   "path_len": 0,
+   "body": "C20007000000FA5C421E7AB84644B33C7E8680B83524B2C5D93D604171406AECF3691C349FC93C6DDE8C3894E3925AB26ADA27B88FED000F45C58BBBD26DD44E8A443F3FA18C4B0C79A5450A2D07FE5AC9ED384CAE1B5967B1810BB60E678A961BA1AA2087A33464610A9E65886ED6FAFC49AAF353E45EAD2AE15B4A7AE04D836DE6DDAC",
+   "nonce": "707172737475767778797A7B",
+   "topic": "mcc/cmd/DDE3BCCEC7F3A66A1115F45D720F4DC135C3AE7C4E22DCA38FDB1EFD6A495FF8",
+   "bytes": 309,
+   "payload": "R86Rw_5wUOxogcmAOYl2gICBStp_yQ9Ok0HyPoeXiUhScHFyc3R1dnd4eXp7yALQDtrQNMswnlw1m82S8a1h3qjoSICCxQDaWJFcE8Vu2xif8uYfjv2-ZZ5BwVEQovwbQKA9Qg5IGXUy2SdakruAQgbuuN8CWtiEPpQSbi5EiwjW9-12yUaQlm5K99dQueyK-m38oS-WDvMUOyqL0Tw9r0ga1-QFP7CTXynVQEpUCvM9Xs0FRc87V8BLTosCt7ch3WTPhSWmxYDxJndorfW3eQZqOegWLyS_iJJUghUSES5TIn6kReik4GLEIMSeByxR6qjYxTm2pwoFd0_Vm1zpqxN9CqDq27vXf5RxavsbFh885Va6GWXHuicJ9amcULSR4IgEfq3T9t5P27EczglnbRFhUzh9",
+   "opened": {
+    "guest": "CE91C3FE7050EC6881C9803989768080814ADA7FC90F4E9341F23E8797894852",
+    "counter": 11,
+    "expiry": 1795000000,
+    "target": "4FD099CCD47D7893DFE9EC24414ECB0D9B5420232AAD30D91C465BE33CBE65C4",
+    "route": 1
+   },
+   "result": {
+    "status": 10,
+    "status_name": "guest-cap",
+    "clock": 1794999990,
+    "nonce": "7172737475767778797A7B7C",
+    "payload": "ZnFyc3R1dnd4eXp7fN0FBS1P1u56OBP8l4gBMH6aAbuOA_2YzmjU5BMz4fkB7Gg_7cBECFpE5pL43sY6uNJ-Ykk2Z5c-YgwVhhxI5_v3YJtxnS2N20fKiAhtp28jpvJk6NfkncY6VB8HIfg_ZAsH3BsSLz_qzOzEcqQ7lK1R9H6vpnUYeMRj0aQnOp6ahMQLZhSf_qUwfEW-8ni0xq-hIyaaivOIJ7pW9DtzygPCrHsWUfRNHugUcODDS2ug5Of5zvEufmlN2saoZoRr8icEEV5p1C-II60vhuGTbIIOcUAtiFr5BQ7l0Hf3RP6PLyEc5R7APCno8U3e9_6WeYjQ6OU2la5-g6VlFPiyNADNWOldc46EkgmAcJPmma4k"
+   }
+  }
+ ],
  "alive": [
   {
    "name": "V5",
@@ -436,6 +489,7 @@
     "mesh": 2,
     "fingerprint": "ED54A59F",
     "via": 0,
+    "battery_mv": null,
     "relay": false,
     "version": "lou-20",
     "region": "se-jkp",
@@ -473,6 +527,7 @@
     "mesh": 0,
     "fingerprint": "ED54A59F",
     "via": 1,
+    "battery_mv": null,
     "relay": false,
     "version": "vvvvvvvvvvvvvvvvvvvvvvvvvvvvvvv",
     "region": "",
@@ -510,12 +565,52 @@
     "mesh": 2,
     "fingerprint": "ED54A59F",
     "via": 0,
+    "battery_mv": null,
     "relay": true,
     "version": "lou-20",
     "region": "se-jkp",
     "name": "SE-JKG-LOUTEST"
    },
    "payload": "QUJDREVGR0hJSktMTcKsgZgRwCG-jnmCHsNnrGFJCZCDxwZD2DVED2U1jdau0qGsEspyB_l84v4hY0VC-JgaFLxOrv2pVKeWFbl1K9IlA2-aT_WICCmLsLs_iTU3Ii3qc1nFTabPBfsAVW22JGZafnc-QkfZcUntIIotQtREI5bAXY_qvEYyW1Dolovk90B9e38Mnyg55P1ikIKJyt-7_96uc5d0GbRVomR5hATDB90zdMcTMDe3tFQ7gv7H"
+  },
+  {
+   "name": "battery 3920 mV: byte 31 is 71 (lou-21)",
+   "fields": {
+    "boot": 3,
+    "sequence": 3,
+    "uptime": 3600,
+    "clock": 1795000000,
+    "last_counter": 7,
+    "interval": 900,
+    "flags": 11,
+    "mesh": 2,
+    "fingerprint": "ED54A59F",
+    "via": 0,
+    "version": "lou-21",
+    "region": "se-jkp",
+    "name": "SE-JKG-LOUTEST",
+    "battery_mv": 3920
+   },
+   "nonce": "434445464748494A4B4C4D4E",
+   "topic": "mcc/alive/4FD099CCD47D7893DFE9EC24414ECB0D9B5420232AAD30D91C465BE33CBE65C4",
+   "opened": {
+    "boot": 3,
+    "sequence": 3,
+    "uptime": 3600,
+    "clock": 1795000000,
+    "last_counter": 7,
+    "interval": 900,
+    "flags": 11,
+    "mesh": 2,
+    "fingerprint": "ED54A59F",
+    "via": 0,
+    "battery_mv": 3920,
+    "relay": false,
+    "version": "lou-21",
+    "region": "se-jkp",
+    "name": "SE-JKG-LOUTEST"
+   },
+   "payload": "QUNERUZHSElKS0xNTheBy90fK7eZw6lUYvgAB96xigkHLVy8VqUB1OwzLc3-34dRzOtAniJFp0ib86NRQh7Pg6xSRaBlVtXgAT6hNgGPtVpKXJpBKERj1x8uzcx8kWpwonmMnfqE_gFik8FlxywtRSIqlniGlsmqs2M_Uytwz35Q8KA5YDB4fpMM0w29WPFMFHFiMTaXiJE3xEUNbirxrVb1p_nO37AQ9cmfBAMQL8eeH0XHt1aTzTfBdu8r"
   }
  ],
  "refusals": [

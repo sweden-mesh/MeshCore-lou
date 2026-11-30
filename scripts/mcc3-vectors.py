@@ -5,7 +5,7 @@
     python3 scripts/mcc3-vectors.py --check    exit 1 when the copy or the header is stale
 
 test/data/mcc3-vectors.json is a copy of mccontrol-spec's vectors/mcc3-vectors.json at the
-tag below, pinned by its line in that tag's MANIFEST.sha256. To move to a new tag: copy the
+tag (or, until one is cut, the commit) below, pinned by its line in its MANIFEST.sha256. To move to a new tag: copy the
 file, set SPEC_TAG and SPEC_SHA256 from the new manifest, run this, and the suite must pass.
 """
 import hashlib
@@ -13,8 +13,8 @@ import json
 import pathlib
 import sys
 
-SPEC_TAG = "v0.3.0"
-SPEC_SHA256 = "1b726fcb2a00ed42a3b93f676ef1cc10d1f56a1b3653513ee23613d91ddd86e7"
+SPEC_TAG = "848e8b3"
+SPEC_SHA256 = "beedf8d655bfc21a95005c66b70050d2f2b5e71d109d16dadb1b61164b5cd1b0"
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 SOURCE = ROOT / "test/data/mcc3-vectors.json"
@@ -60,7 +60,7 @@ def render(d):
         "interval; uint8_t flags, mesh; const char* fingerprint; uint8_t via; const char* version; "
         "const char* region; const char* name_field; const char* opened_version; "
         "const char* opened_region; const char* opened_name; const char* nonce; const char* topic; "
-        "const char* payload; };",
+        "const char* payload; uint16_t battery_mv; };",
         "struct Mcc3VecForward { const char* name; uint32_t counter, expiry; uint8_t flags; const char* rid; "
         "const char* target; uint8_t route, path_len; const char* path; const char* path_field; "
         "uint8_t body_len; const char* body; const char* nonce; const char* topic; "
@@ -146,7 +146,7 @@ def render(d):
                          str(f["flags"]), str(f["mesh"]), c_str(f["fingerprint"]), str(f["via"]),
                          c_str(f["version"]), c_str(f["region"]), c_str(f["name"]), c_str(o["version"]),
                          c_str(o["region"]), c_str(o["name"]), c_str(v["nonce"]), c_str(v["topic"]),
-                         c_str(v["payload"])))
+                         c_str(v["payload"]), str(f.get("battery_mv") or 0)))
     lines.append("};")
 
     lines.append("static const Mcc3VecRefusal MCC3_REFUSALS[] = {")
