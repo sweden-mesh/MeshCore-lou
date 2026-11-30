@@ -325,15 +325,7 @@ TEST(Mcc3Vectors, EveryForwardIsRebuiltAndOpens) {
     const Mcc3Forward f = forwardOf(v);
     EXPECT_EQ(v.body_len, unhex(v.body).size());
     char out[MCC3_FWD_B64 + 1];
-    if (f.body[0] == 0xC1) {
-      // The spec's vectors still hold lou-20's forward of an old request. It opens, since
-      // the owner sealed it, and is then a bad body: not built here, not sent on.
-      EXPECT_EQ(0u, mcc3BuildForward(&owner, NODE.pub, unhex(v.nonce).data(), &f, out, sizeof(out)));
-      Mcc3Forward old;
-      ASSERT_EQ(MQTTCTRL_OK, mcc3OpenForward(&node, v.payload, strlen(v.payload), &old));
-      EXPECT_FALSE(mcc3ForwardBodyOk(&old, NODE.pub));
-      continue;
-    }
+    ASSERT_EQ(0xC2, f.body[0]);
     size_t n = mcc3BuildForward(&owner, NODE.pub, unhex(v.nonce).data(), &f, out, sizeof(out));
     EXPECT_EQ(std::string(v.payload), std::string(out, n));
     EXPECT_EQ(v.bytes, unb64(v.payload).size());
@@ -357,9 +349,9 @@ TEST(Mcc3Vectors, EveryForwardIsRebuiltAndOpens) {
     EXPECT_EQ(v.body_len, back.body_len);
     EXPECT_EQ(v.body, hex(back.body, back.body_len));
   }
-  // F1 carries V3z as the app hands it over; F2's path field is not a path.
-  EXPECT_STREQ(MCC3_MESH_REQUESTS[2].app_sends, MCC3_FORWARDS[0].body);
+  // Each carries a request sealed for its target, the second node; F2's path field is not a path.
   EXPECT_EQ(MCC3_PUB_OTHER_NODE, std::string(MCC3_FORWARDS[0].target));
+  EXPECT_EQ(MCC3_PUB_OTHER_NODE, std::string(MCC3_FORWARDS[1].target));
   EXPECT_STREQ("A1B2C3", MCC3_FORWARDS[1].path_field);
   EXPECT_STREQ("", MCC3_FORWARDS[1].path);
 }

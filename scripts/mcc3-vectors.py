@@ -13,8 +13,8 @@ import json
 import pathlib
 import sys
 
-SPEC_TAG = "848e8b3"
-SPEC_SHA256 = "beedf8d655bfc21a95005c66b70050d2f2b5e71d109d16dadb1b61164b5cd1b0"
+SPEC_TAG = "51a44e4"
+SPEC_SHA256 = "5aa6c8ad70005291b61c60d6ab18873f5f66297e3519efa85b51e0264eb998fc"
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 SOURCE = ROOT / "test/data/mcc3-vectors.json"
