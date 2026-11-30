@@ -48,7 +48,9 @@ class MQTTBridge;
 class Fork {
   MyMesh& _mesh;
   LoginThrottle _logins = {};
-  // Upkeep, in every image (UpkeepHooks.cpp): the settings of /upkeep and what they watch.
+  // Upkeep (UpkeepHooks.cpp): the settings of /upkeep and what they watch. NO_FORK_UPKEEP
+  // leaves it out of an image whose flash it does not fit.
+#ifndef NO_FORK_UPKEEP
   UpkeepConfig _upkeep;
   UpkeepCutoff _cutoff = {};
   uint32_t _cutoff_next = 0;                   // millis() of the next battery reading
@@ -65,6 +67,7 @@ class Fork {
   void upkeepSave();
   void loopUpkeep();
   bool handleUpkeepCommand(char* command, char* reply);
+#endif
 #ifdef WITH_MQTT_BRIDGE
   // Signed pull OTA, in every Observer image (ForkOta.cpp).
   bool _ota_auto = false;
@@ -270,7 +273,11 @@ public:
 
   // The end of MyMesh::allowPacketForward: false while the battery cut-off holds, and for a
   // flood advert over its sender's advert.limit.
+#ifndef NO_FORK_UPKEEP
   bool allowForward(const mesh::Packet* packet);
+#else
+  bool allowForward(const mesh::Packet*) { return true; }
+#endif
 
   // The failed-login throttle, around every password login (handleLoginReq).
   bool loginRefused(const mesh::Identity& sender);

@@ -2,6 +2,8 @@
 // the images without Wi-Fi, the spread of the node's own flood advert and the per-sender
 // advert limit. In every image; the settings are the file /upkeep.
 #include "MyMesh.h"
+
+#ifndef NO_FORK_UPKEEP
 #include <helpers/UpkeepLogic.h>
 
 #define UPKEEP_CONFIG_FILE  "/upkeep"
@@ -195,3 +197,5 @@ bool Fork::handleUpkeepCommand(char* command, char* reply) {
   }
   return false;
 }
+
+#endif

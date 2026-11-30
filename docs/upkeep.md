@@ -2,6 +2,8 @@
 
 > In every image of this fork, from lou-21 ([fork.md](fork.md)). The radio watchdog is in the
 > images without Wi-Fi only: the Observer images have the Observer's own, `radio.watchdog`.
+> Three core `arrc` images have no upkeep, for want of flash: RAK 3x72, Tiny Relay and Wio-E5
+> (`NO_FORK_UPKEEP`, `scripts/build-matrix.sh`); their `ar` and `rc` images have it.
 
 Four rules that keep a repeater on the mesh without a visit. Each is a setting, kept in the
 file `/upkeep`, and each can be changed over the command plane ([mqtt-control.md](mqtt-control.md)).
