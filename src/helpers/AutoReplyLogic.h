@@ -422,7 +422,8 @@ static inline bool autoReplySenderAllowed(AutoReplySender* senders, uint8_t coun
 
   for (uint8_t i = 0; i < count; i++) {
     if (senders[i].id == id) {
-      if (now < senders[i].last_reply + window_secs) return false;
+      // A clock stepped back (NTP or GPS correcting one set ahead) is no reason to refuse.
+      if (now >= senders[i].last_reply && now - senders[i].last_reply < window_secs) return false;
       senders[i].last_reply = now;
       return true;
     }
@@ -577,12 +578,12 @@ static inline bool autoReplySlotsValid(long slots, long start_s, long end_s) {
 
 // The day number the rotation turns on, from the node's own clock.
 //
-// A node whose clock has never synced reports something near zero, and dividing that
-// by a day still gives a legal day number -- but every unsynced node would then agree
-// on day 0 *and* on the rotation, which is fine: they are distinct slots regardless.
-// The threshold is only there so a garbage clock cannot produce a wild day that makes
-// one node's order differ from the mesh's for a century.
-#define AUTOREPLY_EPOCH_SANE 1600000000UL   // 2020-09-13; older than any real fix
+// A clock that was never set is not near zero: an nRF52 or STM32 starts at 15 May 2024 and
+// an ESP32 at 1 March 2026, and both count up, so taken as real they give every such node
+// a day of its own and the rotation falls apart. Any clock before the build of lou-21 was
+// never set, and reads as day 0: every unsynced node agrees on day 0 *and* on the
+// rotation, which is fine, as they are distinct slots regardless.
+#define AUTOREPLY_EPOCH_SANE 1793491200UL   // 2026-11-01, before lou-21 was built
 #define AUTOREPLY_SECS_PER_DAY 86400UL
 
 static inline uint32_t autoReplyDayNumber(uint32_t epoch_secs) {

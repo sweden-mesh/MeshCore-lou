@@ -79,7 +79,7 @@ void Fork::onGroupDataRecv(mesh::Packet* packet, uint8_t type, const mesh::Group
   AutoReplyTarget target;
   int payload_len = _auto_reply.buildReply(packet, channel, data, len, _mesh._prefs.node_name,
                                           radio_driver.getLastRSSI(),
-                                          _mesh.getRTCClock()->getCurrentTimeUnique(), temp, &target);
+                                          _mesh.getRTCClock()->getCurrentTime(), temp, &target);
   if (payload_len == 0) return;
 
   if (target.mode != AUTOREPLY_MODE_FLOOD) {
@@ -153,7 +153,7 @@ bool Fork::onPrivateTest(mesh::Packet* packet, const uint8_t* secret, const mesh
   uint8_t report[AUTOREPLY_MAX_PAYLOAD];
   int report_len = _auto_reply.buildPrivateReply(packet, sender, &data[5], len - 5,
                                                  _mesh._prefs.node_name, radio_driver.getLastRSSI(),
-                                                 _mesh.getRTCClock()->getCurrentTimeUnique(), report);
+                                                 _mesh.getRTCClock()->getCurrentTime(), report);
   if (report_len == 0) return true;   // switched off or over budget: still never a login
 
   uint32_t delay_millis = slottedReplyDelay();

@@ -20,10 +20,14 @@
 #define OTA_NIGHT_START_HOUR         0
 #define OTA_NIGHT_END_HOUR           6
 
+// A clock before this was never set (an nRF52's 2024, an ESP32's 1 March 2026 counting up):
+// the night window cannot be told from it, so nothing automatic happens until it is set.
+#define OTA_AUTO_CLOCK_FLOOR         1793491200UL   // 2026-11-01, before lou-21 was built
+
 // Is a check due? `last_check` and `now` in unix seconds; a never-checked node
-// (last_check 0) is due once the clock is set (now > 0).
+// (last_check 0) is due once the clock is set (OTA_AUTO_CLOCK_FLOOR).
 static inline bool otaAutoCheckDue(uint32_t now, uint32_t last_check, uint32_t check_hours) {
-  if (now == 0) return false;
+  if (now < OTA_AUTO_CLOCK_FLOOR) return false;
   if (check_hours < OTA_AUTO_CHECK_HOURS_MIN) check_hours = OTA_AUTO_CHECK_HOURS_MIN;
   if (check_hours > OTA_AUTO_CHECK_HOURS_MAX) check_hours = OTA_AUTO_CHECK_HOURS_MAX;
   if (last_check == 0) return true;

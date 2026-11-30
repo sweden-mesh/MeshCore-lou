@@ -9,9 +9,6 @@
 #include <WiFi.h>
 #endif
 #include <helpers/OtaChannel.h>
-#if defined(WITH_MQTT_NEIGHBORS)
-#include <helpers/MQTTConnectionPolicy.h>  // kSyncedClockEpoch
-#endif
 
 /* ------------------------------ Config -------------------------------- */
 
@@ -2117,11 +2114,15 @@ void MyMesh::touchNeighbourHeard(const mesh::Identity& id, uint32_t heard_timest
 // share a clock epoch. An entry heard before the clock was set holds the unset
 // default, which a synced clock turns into a ~2-year age; report those as
 // unknown instead. See UPSTREAM_BUGS.md for the monotonic fix.
+// A clock before lou-21 was built was never set: an ESP32 starts at 1 March 2026 and counts
+// up, which the JWT threshold (2025) takes for a real time.
+static const uint32_t kNeighborClockFloor = 1793491200UL;   // 2026-11-01
+
 static bool neighborHeardAgeUsable(uint32_t heard_timestamp, uint32_t now_secs) {
   if (heard_timestamp == 0 || now_secs < heard_timestamp) return false;
   // Never synced: the stamp shares this clock's boot epoch, so the delta holds.
-  if (now_secs < MQTTConnectionPolicy::kSyncedClockEpoch) return true;
-  return heard_timestamp >= MQTTConnectionPolicy::kSyncedClockEpoch;
+  if (now_secs < kNeighborClockFloor) return true;
+  return heard_timestamp >= kNeighborClockFloor;
 }
 
 // Publish-ordering: usable ages first, then most recently heard, then stronger

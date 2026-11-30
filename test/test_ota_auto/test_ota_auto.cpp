@@ -5,11 +5,12 @@
 
 TEST(OtaAuto, ACheckIsDueAtTheIntervalAndOnceAtFirstBootWithAClock) {
   EXPECT_FALSE(otaAutoCheckDue(0, 0, 24));                     // no clock: never
-  EXPECT_TRUE(otaAutoCheckDue(1700000000, 0, 24));             // never checked: now
-  EXPECT_FALSE(otaAutoCheckDue(1700000000 + 86399, 1700000000, 24));
-  EXPECT_TRUE(otaAutoCheckDue(1700000000 + 86400, 1700000000, 24));
-  EXPECT_TRUE(otaAutoCheckDue(1700000000 + 3600, 1700000000, 0));    // clamped to 1 h
-  EXPECT_FALSE(otaAutoCheckDue(1700000000 + 168 * 3600 - 1, 1700000000, 999));  // clamped to a week
+  EXPECT_FALSE(otaAutoCheckDue(1772323200 + 86400, 0, 24));    // an ESP32's placeholder: never
+  EXPECT_TRUE(otaAutoCheckDue(1795000000, 0, 24));             // never checked: now
+  EXPECT_FALSE(otaAutoCheckDue(1795000000 + 86399, 1795000000, 24));
+  EXPECT_TRUE(otaAutoCheckDue(1795000000 + 86400, 1795000000, 24));
+  EXPECT_TRUE(otaAutoCheckDue(1795000000 + 3600, 1795000000, 0));    // clamped to 1 h
+  EXPECT_FALSE(otaAutoCheckDue(1795000000 + 168 * 3600 - 1, 1795000000, 999));  // clamped to a week
 }
 
 TEST(OtaAuto, TheHoldoffIsFixedPerKeyAndSpreadsARegion) {
