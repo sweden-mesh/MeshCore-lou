@@ -428,8 +428,8 @@ static inline bool mqttCtrlTouchesSlot(const char* command, int cmd_slot) {
 // ---- `cmd ping` (operator 2026-10-10) -------------------------------------------
 //
 // Proves the whole plane on the spot: the node publishes `ping|<nonce>` on
-// meshcore/<IATA>/<own key>/ping, and the command broker -- never another client --
-// answers `pong|<nonce>` on the node's own /cmd. A pong is not a command. It is
+// mcc/ping/<own key>, and the command broker -- never another client -- answers
+// `pong|<nonce>` on the node's own mcc/cmd/<own key>. A pong is not a command. It is
 // recognised before any signature parsing, so it costs a compare and not an Ed25519
 // verify; it is never staged, executed, answered or logged; and it counts only when
 // it carries the nonce of the one ping in flight, which it then consumes, so a second
