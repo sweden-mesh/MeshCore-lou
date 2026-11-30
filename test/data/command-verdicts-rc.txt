@@ -113,7 +113,7 @@ denied|tempradio 869 62.5 8 8
 allowed|advert
 denied|alert test
 denied|set advert.interval 1
-denied|time 1900000000
+allowed|time 1900000000
 denied|log
 denied|stats-core
 denied|floodscan

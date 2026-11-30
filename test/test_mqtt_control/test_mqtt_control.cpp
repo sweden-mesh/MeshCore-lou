@@ -1063,10 +1063,14 @@ TEST(Denylist, NothingThatTransmitsExceptTheTriggerAndTheAdvert) {
   EXPECT_TRUE(allowed("trigger test"));
 }
 
-TEST(Denylist, TheClockCannotBeSteppedByAnyAmount) {
-  // Expiry is judged against the node's clock. `time <epoch>` moves it forward
-  // arbitrarily; `clock sync` moves it to the node's own now, which is nothing.
-  EXPECT_FALSE(allowed("time 1900000000"));
+TEST(Denylist, OnlyAWholeClockStepTravels) {
+  // Expiry is judged against the node's clock. From lou-21 a whole `time <epoch>` is admitted,
+  // judged by its own expiry in mqttCtrlAuthorise; any other `time` stays denied. `clock sync`
+  // moves the clock to the node's own now, which is nothing.
+  EXPECT_TRUE(allowed("time 1900000000"));
+  EXPECT_FALSE(allowed("time 12"));
+  EXPECT_FALSE(allowed("time 1900000000 x"));
+  EXPECT_FALSE(allowed("time"));
   EXPECT_TRUE(allowed("clock"));
   EXPECT_TRUE(allowed("clock sync"));
 }
@@ -1833,7 +1837,7 @@ TEST(MeshRoad, TheRepairAllowanceIsTheMeshRoadsAlone) {
     "get wifi.ssid", "set cmd off", "set cmd.slot 2", "set cmd.pubkey 00",
     "set cmd.mesh on", "set cmd onx", "get cmd.pubkey", "set prv.key 00",
     "get prv.key", "erase", "set password x", "set freq 869.6", "set radio 1", "set lat 1",
-    "set role x", "set repeat off", "advertx", "time 1900000000", "log",
+    "set role x", "set repeat off", "advertx", "time 12", "time 1900000000 x", "log",
     "SET WIFI.PWD x", "Set wifi.ssid x", "start ota", "get mqtt1.password",
   };
   for (const char* c : still) EXPECT_FALSE(mqttCtrlMeshCommandAllowed(c, strlen(c), true)) << c;

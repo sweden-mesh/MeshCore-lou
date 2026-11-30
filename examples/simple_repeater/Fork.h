@@ -65,6 +65,8 @@ class Fork {
   uint16_t _cutoff_mv = 0;                     // the last reading
   unsigned long _advert_spread_for = 0;        // the flood advert timer as last pushed back
   UpkeepAdverts _adverts = {};
+  UpkeepLoad _load = {};                       // the channel's busy share (retx.stretch)
+  UpkeepPending _pending = {};                 // copies heard of floods held to retransmit (retx.dups)
   uint32_t _stamp_saved = 0;                   // the advert timestamp on flash (/advstamp)
   uint32_t _stamp_last = 0;                    // ... and the last one sent since boot
 #ifdef FORK_MESH_CLOCK
@@ -294,9 +296,15 @@ public:
   // MyMesh::createSelfAdvert's packet, its timestamp kept above every one sent before
   // (helpers/UpkeepLogic.h, "the advert's timestamp").
   mesh::Packet* stampAdvert(mesh::Packet* pkt);
+  // Every packet heard, before Mesh reads it, and the flood retransmit delay upstream drew:
+  // retransmit suppression and contention (helpers/UpkeepLogic.h, retx.*).
+  void onHeard(const mesh::Packet* pkt);
+  uint32_t stretchDelay(uint32_t delay_ms);
 #else
   bool allowForward(const mesh::Packet*) { return true; }
   mesh::Packet* stampAdvert(mesh::Packet* pkt) { return pkt; }
+  void onHeard(const mesh::Packet*) { }
+  uint32_t stretchDelay(uint32_t delay_ms) { return delay_ms; }
 #endif
   // Every advert heard, its signature checked (MyMesh::onAdvertRecv): the owner's mesh clock.
 #ifdef FORK_MESH_CLOCK
