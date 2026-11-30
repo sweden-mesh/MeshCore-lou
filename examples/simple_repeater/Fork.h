@@ -58,6 +58,8 @@ class Fork {
   uint16_t _cutoff_mv = 0;                     // the last reading
   unsigned long _advert_spread_for = 0;        // the flood advert timer as last pushed back
   UpkeepAdverts _adverts = {};
+  uint32_t _stamp_saved = 0;                   // the advert timestamp on flash (/advstamp)
+  uint32_t _stamp_last = 0;                    // ... and the last one sent since boot
 #ifndef WITH_MQTT_BRIDGE
   UpkeepWatch _watch;                          // the Observer has its own, radio.watchdog
   bool _watch_started = false;
@@ -275,8 +277,12 @@ public:
   // flood advert over its sender's advert.limit.
 #ifndef NO_FORK_UPKEEP
   bool allowForward(const mesh::Packet* packet);
+  // MyMesh::createSelfAdvert's packet, its timestamp kept above every one sent before
+  // (helpers/UpkeepLogic.h, "the advert's timestamp").
+  mesh::Packet* stampAdvert(mesh::Packet* pkt);
 #else
   bool allowForward(const mesh::Packet*) { return true; }
+  mesh::Packet* stampAdvert(mesh::Packet* pkt) { return pkt; }
 #endif
 
   // The failed-login throttle, around every password login (handleLoginReq).

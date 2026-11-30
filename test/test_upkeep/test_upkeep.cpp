@@ -200,6 +200,40 @@ TEST(UpkeepAdverts, AFullTableForgetsTheOldestPeriod) {
   EXPECT_TRUE(upkeepAdvertAllowed(&t, k, 90, 1));
 }
 
+// ---- the advert's timestamp ----
+
+static const uint32_t NRF_START = 1715731200UL;    // 15 May 2024, where an nRF52 starts
+static const uint32_t REAL = 1795000000UL;         // 2026-11-18
+
+TEST(UpkeepAdvertStamp, ASetClockIsSentAsItIs) {
+  EXPECT_EQ(REAL, upkeepAdvertStamp(REAL, 0, 0));
+  EXPECT_EQ(REAL, upkeepAdvertStamp(REAL, REAL - 100, REAL - 50));
+}
+
+TEST(UpkeepAdvertStamp, AfterAPowerCutTheAdvertStaysAboveWhatWasSent) {
+  // Every advert before the cut was at most an hour past the stamp on flash.
+  const uint32_t saved = REAL;
+  const uint32_t first = upkeepAdvertStamp(NRF_START + 20, saved, 0);
+  EXPECT_EQ(saved + UPKEEP_STAMP_SAVE_SECS + 1, first);
+  EXPECT_EQ(first + 1, upkeepAdvertStamp(NRF_START + 140, saved, first));
+  // ... and once the clock is set it is the clock again.
+  EXPECT_EQ(REAL + 7200, upkeepAdvertStamp(REAL + 7200, saved, first + 1));
+}
+
+TEST(UpkeepAdvertStamp, NeverAtOrBelowThePreviousOneSinceBoot) {
+  EXPECT_EQ(REAL + 1, upkeepAdvertStamp(REAL, 0, REAL));
+  EXPECT_EQ(REAL + 501, upkeepAdvertStamp(REAL - 3600, 0, REAL + 500));   // a clock stepped back
+  EXPECT_EQ(NRF_START + 5, upkeepAdvertStamp(NRF_START + 5, 0, 0));      // nothing known: as it is
+}
+
+TEST(UpkeepAdvertStamp, FlashIsWrittenAtMostHourlyAndOnlyFromASetClock) {
+  EXPECT_TRUE(upkeepAdvertStampSave(REAL, 0));
+  EXPECT_FALSE(upkeepAdvertStampSave(REAL + UPKEEP_STAMP_SAVE_SECS, REAL));
+  EXPECT_TRUE(upkeepAdvertStampSave(REAL + UPKEEP_STAMP_SAVE_SECS + 1, REAL));
+  EXPECT_FALSE(upkeepAdvertStampSave(NRF_START + 100, 0));
+  EXPECT_FALSE(upkeepAdvertStampSave(UPKEEP_CLOCK_FLOOR - 1, 0));
+}
+
 // ---- the file ----
 
 TEST(UpkeepConfig, RoundTripAndDefaults) {
