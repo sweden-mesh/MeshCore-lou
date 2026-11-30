@@ -5,6 +5,9 @@ void Fork::begin(FILESYSTEM* fs) {
 #ifndef NO_FORK_UPKEEP
   upkeepBegin();
 #endif
+#ifdef FORK_FILTER
+  filterBegin();
+#endif
 #ifdef WITH_MQTT_BRIDGE
   otaBegin();
 #endif
@@ -114,6 +117,9 @@ bool Fork::handleCommand(uint32_t sender_timestamp, char* command, char* reply, 
 #endif
 #ifndef NO_FORK_UPKEEP
   if (handleUpkeepCommand(command, reply)) return true;
+#endif
+#ifdef FORK_FILTER
+  if (handleFilterCommand(command, reply)) return true;
 #endif
 #ifdef WITH_MQTT_COMMAND
   if (handleMqttCommand(sender_timestamp, mesh_admin, command, reply)) return true;

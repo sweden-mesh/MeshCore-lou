@@ -119,3 +119,7 @@ denied|stats-core
 denied|floodscan
 denied|set
 denied|get
+allowed|filter
+allowed|filter add type=advert hops>3
+allowed|filter on 1
+denied|filterx
