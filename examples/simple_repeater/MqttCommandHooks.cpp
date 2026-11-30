@@ -166,6 +166,7 @@ void Fork::loopAlive() {
   a.version = version != NULL ? version : FIRMWARE_VERSION;
   a.region = region;
   a.name = _mesh._prefs.node_name;
+  a.battery_mv = board.getBattMilliVolts();
 
   uint8_t nonce[MCC3_NONCE_LEN];
   _mesh.getRNG()->random(nonce, sizeof(nonce));

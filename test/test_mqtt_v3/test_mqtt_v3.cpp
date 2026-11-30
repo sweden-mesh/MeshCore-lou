@@ -133,7 +133,7 @@ static Opened openMeshResponse(const Mcc3Keys& k, const std::vector<uint8_t>& re
 struct OpenedAlive {
   std::string outcome;
   uint32_t w[6] = {0};
-  uint8_t flags = 0, mesh = 0, via = 0;
+  uint8_t flags = 0, mesh = 0, via = 0, battery = 0;
   std::string fingerprint, version, region, name;
 };
 
@@ -149,6 +149,7 @@ static OpenedAlive openAlive(const Mcc3Keys& k, const char* payload) {
   a.mesh = p[25];
   a.fingerprint = hex(p + 26, 4);
   a.via = p[30];
+  a.battery = p[31];
   size_t at = 32;
   std::string* s[3] = { &a.version, &a.region, &a.name };
   for (int i = 0; i < 3; i++) {
@@ -424,12 +425,25 @@ TEST(Mcc3Vectors, TheMeshResponseIsRebuiltAndOpens) {
   }
 }
 
+// The alive's battery byte (lou-21), as mccontrol reads it: 2500 + 20 x b mV.
+TEST(Mcc3Alive, TheBatteryByte) {
+  EXPECT_EQ(0, mcc3AliveBatteryByte(0));
+  EXPECT_EQ(71, mcc3AliveBatteryByte(3920));
+  EXPECT_EQ(71, mcc3AliveBatteryByte(3939));
+  EXPECT_EQ(1, mcc3AliveBatteryByte(2519));
+  EXPECT_EQ(1, mcc3AliveBatteryByte(1));
+  EXPECT_EQ(1, mcc3AliveBatteryByte(2520));
+  EXPECT_EQ(254, mcc3AliveBatteryByte(7599));
+  EXPECT_EQ(255, mcc3AliveBatteryByte(7600));
+  EXPECT_EQ(255, mcc3AliveBatteryByte(65535));
+}
+
 TEST(Mcc3Vectors, EveryAliveIsRebuiltAndOpens) {
   const Mcc3Keys node = nodeKeys(NODE, OWNER.pub), owner = ownerKeys(OWNER, NODE.pub);
   for (const Mcc3VecAlive& v : MCC3_ALIVE) {
     SCOPED_TRACE(v.name);
     Mcc3Alive a = { v.boot, v.sequence, v.uptime, v.clock, v.last_counter, v.interval, v.flags, v.mesh,
-                    {0}, v.via, v.version, v.region, v.name_field };
+                    {0}, v.via, v.version, v.region, v.name_field, v.battery_mv };
     memcpy(a.fingerprint, unhex(v.fingerprint).data(), 4);
     char out[MCC3_ALIVE_B64 + 1];
     size_t n = mcc3BuildAlive(node.alive, unhex(v.nonce).data(), &a, out, sizeof(out));
@@ -443,6 +457,7 @@ TEST(Mcc3Vectors, EveryAliveIsRebuiltAndOpens) {
     EXPECT_EQ(v.mesh, o.mesh);
     EXPECT_EQ(v.fingerprint, o.fingerprint);
     EXPECT_EQ(v.via, o.via);
+    EXPECT_EQ(mcc3AliveBatteryByte(v.battery_mv), o.battery);
     EXPECT_EQ(v.opened_version, o.version);
     EXPECT_EQ(v.opened_region, o.region);
     EXPECT_EQ(v.opened_name, o.name);
