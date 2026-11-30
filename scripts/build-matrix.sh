@@ -109,6 +109,8 @@ NO_UPKEEP="${NO_UPKEEP-RAK_3x72_repeater-arrc Tiny_Relay_repeater-arrc wio-e5_re
 NO_MESH_CLOCK="${NO_MESH_CLOCK-wio-e5-mini_repeater-rc}"
 # ... and the retransmit rules (L21-I3), built with NO_FORK_RETX: 1 256 B over with them.
 NO_RETX="${NO_RETX-wio-e5-mini_repeater-rc}"
+# ... and the forwarding filter (L21-I4), built with NO_FORK_FILTER: 3 040 B over with it.
+NO_FILTER="${NO_FILTER-wio-e5-mini_repeater-rc}"
 
 for combo in $COMBOS; do
   flags_for "$combo" >/dev/null || { echo "not a combination for $BASE: '$combo'" >&2; exit 2; }
@@ -133,6 +135,7 @@ for combo in $COMBOS; do
     case " $NO_UPKEEP " in *" $variant "*) extra="$extra -DNO_FORK_UPKEEP=1" ;; esac
     case " $NO_MESH_CLOCK " in *" $variant "*) extra="$extra -DNO_FORK_MESH_CLOCK=1" ;; esac
     case " $NO_RETX " in *" $variant "*) extra="$extra -DNO_FORK_RETX=1" ;; esac
+    case " $NO_FILTER " in *" $variant "*) extra="$extra -DNO_FORK_FILTER=1" ;; esac
     if [ $DRY -eq 1 ]; then
       echo "$env $combo flags='$flags$extra' version=<mcu>-$BASE_VERSION-$REV-$combo variant=$variant${quiet:+ quiet}"
       continue
