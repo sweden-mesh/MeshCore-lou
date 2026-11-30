@@ -1027,6 +1027,18 @@ TEST(Denylist, OtaCheckAndOtaUpdateAreAdmittedBareOnly) {
   EXPECT_FALSE(allowed("ota branch dev"));
 }
 
+TEST(Advert, OnePerThirtyMinutesFloodOrZeroHop) {
+  EXPECT_TRUE(mqttCtrlIsAdvert("advert", 6));
+  EXPECT_TRUE(mqttCtrlIsAdvert("advert.zerohop", 14));
+  EXPECT_FALSE(mqttCtrlIsAdvert("advert x", 8));
+  EXPECT_FALSE(mqttCtrlIsAdvert("trigger test", 12));
+  EXPECT_EQ(0u, mqttCtrlAdvertWait(false, 0, 5000));                 // none since boot
+  EXPECT_EQ(MQTTCTRL_ADVERT_GAP_MS, mqttCtrlAdvertWait(true, 5000, 5000));
+  EXPECT_EQ(1u, mqttCtrlAdvertWait(true, 5000, 5000 + MQTTCTRL_ADVERT_GAP_MS - 1));
+  EXPECT_EQ(0u, mqttCtrlAdvertWait(true, 5000, 5000 + MQTTCTRL_ADVERT_GAP_MS));
+  EXPECT_EQ(0u, mqttCtrlAdvertWait(true, 0xFFFFFF00u, 0xFFFFFF00u + MQTTCTRL_ADVERT_GAP_MS));   // millis() wrap
+}
+
 TEST(Denylist, PositionAndRoleStayLocal) {
   EXPECT_FALSE(allowed("set lat 57.78"));
   EXPECT_FALSE(allowed("set lon 14.27"));
@@ -1036,9 +1048,13 @@ TEST(Denylist, PositionAndRoleStayLocal) {
   EXPECT_TRUE(allowed("get repeat"));
 }
 
-TEST(Denylist, NothingThatTransmitsExceptTheTrigger) {
-  EXPECT_FALSE(allowed("advert"));
-  EXPECT_FALSE(allowed("advert.zerohop"));
+TEST(Denylist, NothingThatTransmitsExceptTheTriggerAndTheAdvert) {
+  // lou-21 (L21-I8): the node's own advert, exactly, under its 30-minute floor.
+  EXPECT_TRUE(allowed("advert"));
+  EXPECT_TRUE(allowed("advert.zerohop"));
+  EXPECT_FALSE(allowed("advert now"));
+  EXPECT_FALSE(allowed("advertx"));
+  EXPECT_FALSE(allowed("advert.zerohop x"));
   EXPECT_FALSE(allowed("alert test"));
   EXPECT_FALSE(allowed("set advert.interval 1"));
   EXPECT_FALSE(allowed("set flood.advert.interval 1"));
@@ -1817,7 +1833,7 @@ TEST(MeshRoad, TheRepairAllowanceIsTheMeshRoadsAlone) {
     "get wifi.ssid", "set cmd off", "set cmd.slot 2", "set cmd.pubkey 00",
     "set cmd.mesh on", "set cmd onx", "get cmd.pubkey", "set prv.key 00",
     "get prv.key", "erase", "set password x", "set freq 869.6", "set radio 1", "set lat 1",
-    "set role x", "set repeat off", "advert", "time 1900000000", "log",
+    "set role x", "set repeat off", "advertx", "time 1900000000", "log",
     "SET WIFI.PWD x", "Set wifi.ssid x", "start ota", "get mqtt1.password",
   };
   for (const char* c : still) EXPECT_FALSE(mqttCtrlMeshCommandAllowed(c, strlen(c), true)) << c;

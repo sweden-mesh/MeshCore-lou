@@ -678,8 +678,10 @@ static inline bool mqttCtrlCommandDenied(const char* command, size_t len) {
     "set lat", "set lon", "get lat", "get lon", "set role", "set repeat",
     // radio: a wrong value takes the node off the mesh with no remote way back.
     "set freq", "set radio", "set tx", "set extra.sf", "set dutycycle", "tempradio",
-    // airtime: `trigger` is the one sanctioned transmit, on its own budget.
-    "advert", "alert", "set advert.interval", "set flood.advert.interval",
+    // airtime: `trigger` is the sanctioned transmit, on its own budget, and from lou-21 the
+    // node's own advert, exactly `advert` or `advert.zerohop`, one per 30 minutes (operator
+    // 2026-11-30, mqttCtrlAdvertWait).
+    "alert", "set advert.interval", "set flood.advert.interval",
     // the clock: expiry is judged against it. `time <epoch>` steps it forward by
     // any amount; `clock sync` steps it to the node's own now and is harmless. The mesh
     // road alone admits a `time <epoch>` that agrees with its own expiry (mqttCtrlMeshClockStep).
@@ -747,6 +749,8 @@ static inline bool mqttCtrlCommandAllowed(const char* command, size_t len, bool 
     { "ota check", true },         // reports the available build; flashes nothing
     { "ota update", true },        // one node at a time: never on the broadcast topic
     { "cmd ping", true },     // a ping to the broker and back; nothing on the air
+    { "advert", true },            // the flood advert, one per MQTTCTRL_ADVERT_GAP_MS
+    { "advert.zerohop", true },    // ... or the zero-hop one, from the same allowance
   };
   for (size_t i = 0; i < sizeof(verbs) / sizeof(verbs[0]); i++) {
     bool ok = verbs[i].exact
@@ -755,6 +759,22 @@ static inline bool mqttCtrlCommandAllowed(const char* command, size_t len, bool 
     if (ok) return true;
   }
   return false;
+}
+
+// The node's own advert over the plane (lou-21): `advert` floods it across the mesh, so a
+// node takes one remote advert, flood or zero-hop, per 30 minutes whatever the key signs.
+#define MQTTCTRL_ADVERT_GAP_MS  (30UL * 60UL * 1000UL)
+
+static inline bool mqttCtrlIsAdvert(const char* command, size_t len) {
+  return mqttCtrlExactCommand(command, len, "advert") || mqttCtrlExactCommand(command, len, "advert.zerohop");
+}
+
+// How long until a remote advert may go, in ms: 0 now. `sent` whether one went since boot,
+// `last_ms` the millis() it went.
+static inline uint32_t mqttCtrlAdvertWait(bool sent, uint32_t last_ms, uint32_t now_ms) {
+  if (!sent) return 0;
+  const uint32_t since = now_ms - last_ms;
+  return since >= MQTTCTRL_ADVERT_GAP_MS ? 0 : MQTTCTRL_ADVERT_GAP_MS - since;
 }
 
 // Does this command put a packet on the air? Triggers are limited separately and

@@ -443,7 +443,7 @@ the mesh until someone adds it.
 | `erase`, `start *` (webconfig, the SoftAP OTA), `poweroff`, `shutdown`, `set bootloader.ver` | no way back from the road. `reboot` and `clkreboot` are admitted: settings need them to apply. `ota check` is admitted as a read, and from lou-19 `ota update` to one node: the image is signed and the old one comes back if the new one never proves itself ([ota.md](ota.md)) |
 | `set lat`, `set lon`, `get lat`, `get lon`, `set role`, `set repeat` | position is evidence the whole mesh relies on, and whether a node publishes where it is belongs to its owner per node (the advert), not to a signed read; `repeat off` is how a leaked key would silence a region in ten commands |
 | `set freq`, `set radio*`, `set tx`, `set extra.sf`, `set dutycycle`, `tempradio` | a wrong value takes the node off the mesh with no remote way back |
-| `advert*`, `alert *`, `set advert.interval`, `set flood.advert.interval` | transmissions; `trigger` is the one sanctioned transmit, on its own budget |
+| `alert *`, `set advert.interval`, `set flood.advert.interval` | transmissions; `trigger` is a sanctioned transmit, on its own budget. From lou-21 `advert` and `advert.zerohop`, exactly, are admitted too: one remote advert per 30 minutes, flood or zero-hop, refused above that as `rate-limited` with the minutes to wait (operator 2026-11-30) |
 | `time <epoch>` | the clock judges expiry; `time` steps it forward by any amount. `clock sync` steps it to the node's own now and is admitted |
 | `log`, `stats-*` | serial-only already (`sender_timestamp == 0`); listed so the two gates agree |
 
