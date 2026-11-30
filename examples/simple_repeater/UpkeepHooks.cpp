@@ -107,7 +107,7 @@ mesh::Packet* Fork::stampAdvert(mesh::Packet* pkt) {
   uint8_t* app_data = sig + SIGNATURE_SIZE;
   int app_len = pkt->payload_len - PUB_KEY_SIZE - 4 - SIGNATURE_SIZE;
   bool tagged = false;
-#ifdef WITH_MQTT_COMMAND
+#ifdef FORK_MESH_CLOCK
   // The owner's mesh clock (helpers/MeshClockLogic.h): a set clock tells the owner's nodes.
   uint8_t cmd_key[PUB_KEY_SIZE];
   if (_upkeep.clock_mesh && meshClockOffers(stamp) && commandKey(cmd_key)) {
@@ -142,7 +142,7 @@ mesh::Packet* Fork::stampAdvert(mesh::Packet* pkt) {
   return pkt;
 }
 
-#ifdef WITH_MQTT_COMMAND
+#ifdef FORK_MESH_CLOCK
 bool Fork::commandKey(uint8_t key[PUB_KEY_SIZE]) {
   const char* hex = _mqtt_control.pubkey();
   return strlen(hex) == PUB_KEY_SIZE * 2 && mesh::Utils::fromHex(key, PUB_KEY_SIZE, hex);
@@ -253,7 +253,7 @@ bool Fork::handleUpkeepCommand(char* command, char* reply) {
   }
 #endif
 
-#ifdef WITH_MQTT_COMMAND
+#ifdef FORK_MESH_CLOCK
   if (strcmp(command, "get clock.mesh") == 0) {
     int n = sprintf(reply, "> %s, %u times", _upkeep.clock_mesh ? "on" : "off", (unsigned)_clock_taken);
     if (_clock_taken) sprintf(&reply[n], ", last from %02X%02X%02X%02X", _clock_from[0], _clock_from[1],

@@ -174,7 +174,7 @@ ThinkNode_M7_repeater rc flags='-DWITH_MQTT_COMMAND=1' version=<mcu>-v1.18.0-lou
 Tiny_Relay_repeater rc flags='-DWITH_MQTT_COMMAND=1' version=<mcu>-v1.18.0-lou-14-rc variant=Tiny_Relay_repeater-rc
 waveshare_rp2040_lora_repeater rc flags='-DWITH_MQTT_COMMAND=1' version=<mcu>-v1.18.0-lou-14-rc variant=waveshare_rp2040_lora_repeater-rc
 Waveshare_S3_LR1121_repeater rc flags='-DWITH_MQTT_COMMAND=1' version=<mcu>-v1.18.0-lou-14-rc variant=Waveshare_S3_LR1121_repeater-rc
-wio-e5-mini_repeater rc flags='-DWITH_MQTT_COMMAND=1' version=<mcu>-v1.18.0-lou-14-rc variant=wio-e5-mini_repeater-rc
+wio-e5-mini_repeater rc flags='-DWITH_MQTT_COMMAND=1 -DNO_FORK_MESH_CLOCK=1' version=<mcu>-v1.18.0-lou-14-rc variant=wio-e5-mini_repeater-rc
 wio-e5_repeater rc flags='-DWITH_MQTT_COMMAND=1' version=<mcu>-v1.18.0-lou-14-rc variant=wio-e5_repeater-rc
 wio_wm1110_repeater rc flags='-DWITH_MQTT_COMMAND=1' version=<mcu>-v1.18.0-lou-14-rc variant=wio_wm1110_repeater-rc
 WioTrackerL1-1W_repeater rc flags='-DWITH_MQTT_COMMAND=1' version=<mcu>-v1.18.0-lou-14-rc variant=WioTrackerL1-1W_repeater-rc

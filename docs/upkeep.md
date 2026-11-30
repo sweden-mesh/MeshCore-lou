@@ -100,7 +100,8 @@ set, only forward and only by more than two minutes; a clock that is ahead comes
 owner's signed `time`. An Observer image takes it only until its time server has answered. A node
 whose name and position fill the advert has no room for the tag and offers none. No new packets:
 the tag rides the adverts the node sends anyway. Images without the command plane have no command
-key and neither offer nor take.
+key and neither offer nor take; nor does the Wio-E5 mini's `rc` image, for want of flash
+(`NO_FORK_MESH_CLOCK`).
 
 ```
 get clock.mesh             > on, 2 times, last from 4AC61A7F
