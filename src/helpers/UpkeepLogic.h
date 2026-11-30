@@ -195,6 +195,32 @@ static inline bool upkeepAdvertAllowed(UpkeepAdverts* t, const uint8_t* key, uin
   return true;
 }
 
+// ---- the advert's timestamp ---------------------------------------------------------------
+//
+// A companion that knows a node drops its advert as a replay unless the timestamp is above the
+// last one it stored. After a power cut a node's clock starts over (an nRF52 at 15 May 2024, an
+// ESP32 at 1 March 2026), so until someone sets it every advert was dropped. Now the node keeps
+// the newest timestamp it sent on flash, written at most once an hour, and while its clock is
+// below UPKEEP_CLOCK_FLOOR (never set) it sends one past that instead; and it never sends a
+// timestamp at or below its previous one since boot. A node with a set clock sends its clock.
+#define UPKEEP_CLOCK_FLOOR      1793491200UL   // 2026-11-01: before lou-21 was built, never set
+#define UPKEEP_STAMP_SAVE_SECS  3600UL
+
+// `saved` the stamp on flash (0: none), `last` the one sent since boot (0: none).
+static inline uint32_t upkeepAdvertStamp(uint32_t clock, uint32_t saved, uint32_t last) {
+  uint32_t t = clock;
+  if (clock < UPKEEP_CLOCK_FLOOR && saved != 0 && t <= saved + UPKEEP_STAMP_SAVE_SECS) {
+    t = saved + UPKEEP_STAMP_SAVE_SECS + 1;
+  }
+  if (last != 0 && t <= last) t = last + 1;
+  return t;
+}
+
+// Whether a stamp sent goes to flash: a set clock's, an hour past the one there.
+static inline bool upkeepAdvertStampSave(uint32_t stamp, uint32_t saved) {
+  return stamp >= UPKEEP_CLOCK_FLOOR && stamp > saved + UPKEEP_STAMP_SAVE_SECS;
+}
+
 // ---- settings -----------------------------------------------------------------------------
 //
 // /upkeep, version 1: version, cutoff on, stop mV, resume mV, watchdog minutes, spread minutes,

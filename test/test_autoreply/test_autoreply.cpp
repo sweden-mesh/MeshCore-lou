@@ -534,6 +534,18 @@ TEST(SenderAllowed, ARetryWithAFreshIdIsAnsweredInsideTheWindow) {
   EXPECT_FALSE(autoReplySenderAllowed(ring, 8, next, sender, 1000, 300));
 }
 
+// A clock set ahead and then corrected back must not keep a sender waiting until real time
+// catches up with the old reading (planning/firmware/clock-in-a-repeater-20261126.md, B3).
+TEST(SenderAllowed, AClockSteppedBackDoesNotRefuse) {
+  AutoReplySender ring[8] = {};
+  uint8_t next = 0;
+  const uint32_t sender = autoReplySenderId("LouHome", 7);
+  EXPECT_TRUE(autoReplySenderAllowed(ring, 8, next, sender, 1800000000UL, 300));
+  EXPECT_FALSE(autoReplySenderAllowed(ring, 8, next, sender, 1800000000UL + 299, 300));
+  EXPECT_TRUE(autoReplySenderAllowed(ring, 8, next, sender, 1795000000UL, 300));   // stepped back
+  EXPECT_FALSE(autoReplySenderAllowed(ring, 8, next, sender, 1795000000UL + 10, 300));
+}
+
 TEST(ReplyBudget, AStreamOfFreshIdsIsBoundedByTheNodesOwnBudget) {
   // The cooldown is also a flood guard and this deliberately opens it, so the per-node
   // reply budget is what is left holding. A sender cycling ids as fast as it likes gets
@@ -1475,10 +1487,12 @@ TEST(AutoReplyDay, AnUnsyncedClockReadsAsDayZero) {
   EXPECT_EQ(autoReplyDayNumber(0), 0u);
   EXPECT_EQ(autoReplyDayNumber(1234), 0u);
   EXPECT_EQ(autoReplyDayNumber(AUTOREPLY_EPOCH_SANE - 1), 0u);
+  EXPECT_EQ(autoReplyDayNumber(1715731200UL + 86400 * 3), 0u);   // an nRF52 three days after power-on
+  EXPECT_EQ(autoReplyDayNumber(1772323200UL + 86400 * 40), 0u);  // an ESP32 placeholder, 40 days up
 }
 
 TEST(AutoReplyDay, ARealClockAdvancesOncePerDayAtMidnightUTC) {
-  uint32_t t = 1789800000UL;                       // 2026-09-19
+  uint32_t t = 1795000000UL;                       // 2026-11-18
   uint32_t day = autoReplyDayNumber(t);
   EXPECT_EQ(autoReplyDayNumber(t + 3600), day);    // an hour later, same order
   EXPECT_EQ(autoReplyDayNumber(t + 86400), day + 1);

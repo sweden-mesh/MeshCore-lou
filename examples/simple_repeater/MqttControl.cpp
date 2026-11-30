@@ -254,6 +254,15 @@ MqttCtrlResult MqttControl::execute(const MqttCtrlEnvelope& env, bool mesh,
   const bool transmit_ok = mqttCtrlSpendsTransmitBudget(transmit) ? _transmits.allow(now) : true;
   result = mqttCtrlRateResult(transmit, general_ok, transmit_ok);
   if (result != MQTTCTRL_OK) return result;
+  const bool advert = mqttCtrlIsAdvert(env.command, env.command_len);
+  if (advert) {
+    const uint32_t wait = mqttCtrlAdvertWait(_advert_sent, _advert_ms, millis());
+    if (wait != 0) {
+      sprintf(reply, "Err - one remote advert per 30 minutes: the next in %u min",
+              (unsigned)((wait + 59999) / 60000));
+      return MQTTCTRL_ERR_RATE_LIMITED;
+    }
+  }
 
   // Persisted before the command runs, never after. A counter written afterwards
   // is reopened by whatever crashes mid-command, and a silently repeated
@@ -280,6 +289,10 @@ MqttCtrlResult MqttControl::execute(const MqttCtrlEnvelope& env, bool mesh,
       strcpy(reply, "OK - the new key waits 60 min: send a command signed by it");
     }
     return MQTTCTRL_OK;
+  }
+  if (advert) {
+    _advert_sent = true;
+    _advert_ms = millis();
   }
   if (runner != NULL) {
     runner->runCommand(mqttCtrlSenderStamp(now), command, reply);

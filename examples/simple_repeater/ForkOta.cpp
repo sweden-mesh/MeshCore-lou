@@ -272,7 +272,7 @@ void Fork::proveImageByBridge() {
 void Fork::autoOtaTick() {
   if (!_ota_auto || _mesh._ota_update_at != 0) return;
   uint32_t now = _mesh.getRTCClock()->getCurrentTime();
-  if (now == 0) return;
+  if (now < OTA_AUTO_CLOCK_FLOOR) return;
   uint32_t local_now = now + (uint32_t)((int32_t)_mesh._cli.getObserverPrefs()->timezone_offset * 3600);   // hours
   if (_ota_auto_start_at) {
     if (local_now >= _ota_auto_start_at) {

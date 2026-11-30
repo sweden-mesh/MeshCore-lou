@@ -110,7 +110,7 @@ denied|set tx 20
 denied|set extra.sf 1
 denied|set dutycycle 10
 denied|tempradio 869 62.5 8 8
-denied|advert
+allowed|advert
 denied|alert test
 denied|set advert.interval 1
 denied|time 1900000000

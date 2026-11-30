@@ -7,6 +7,7 @@
 #include <helpers/UpkeepLogic.h>
 
 #define UPKEEP_CONFIG_FILE  "/upkeep"
+#define UPKEEP_STAMP_FILE   "/advstamp"
 
 // Same shape as AutoReply's and MqttControl's: the filesystem call differs per platform.
 static File openRead(FILESYSTEM* fs, const char* filename) {
@@ -30,6 +31,13 @@ static File openWrite(FILESYSTEM* fs, const char* filename) {
 
 void Fork::upkeepBegin() {
   upkeepConfigDefaults(&_upkeep);
+  if (_mesh._fs->exists(UPKEEP_STAMP_FILE)) {
+    File file = openRead(_mesh._fs, UPKEEP_STAMP_FILE);
+    if (file) {
+      if (file.read((uint8_t *)&_stamp_saved, 4) != 4) _stamp_saved = 0;
+      file.close();
+    }
+  }
   if (!_mesh._fs->exists(UPKEEP_CONFIG_FILE)) return;
   File file = openRead(_mesh._fs, UPKEEP_CONFIG_FILE);
   if (!file) return;
@@ -86,6 +94,36 @@ void Fork::loopUpkeep() {
     board.reboot();
   }
 #endif
+}
+
+mesh::Packet* Fork::stampAdvert(mesh::Packet* pkt) {
+  if (pkt == NULL) return NULL;
+  uint8_t* ts = &pkt->payload[PUB_KEY_SIZE];
+  uint32_t clock;
+  memcpy(&clock, ts, 4);
+  const uint32_t stamp = upkeepAdvertStamp(clock, _stamp_saved, _stamp_last);
+  _stamp_last = stamp;
+  if (stamp != clock) {
+    // The signature covers key, timestamp and app data (Mesh::createAdvert): sign again.
+    uint8_t* sig = ts + 4;
+    const uint8_t* app_data = sig + SIGNATURE_SIZE;
+    const int app_len = pkt->payload_len - PUB_KEY_SIZE - 4 - SIGNATURE_SIZE;
+    uint8_t message[PUB_KEY_SIZE + 4 + MAX_ADVERT_DATA_SIZE];
+    memcpy(message, pkt->payload, PUB_KEY_SIZE);
+    memcpy(&message[PUB_KEY_SIZE], &stamp, 4);
+    memcpy(&message[PUB_KEY_SIZE + 4], app_data, app_len);
+    memcpy(ts, &stamp, 4);
+    _mesh.self_id.sign(sig, message, PUB_KEY_SIZE + 4 + app_len);
+  }
+  if (upkeepAdvertStampSave(stamp, _stamp_saved)) {
+    _stamp_saved = stamp;
+    File file = openWrite(_mesh._fs, UPKEEP_STAMP_FILE);
+    if (file) {
+      file.write((const uint8_t *)&_stamp_saved, 4);
+      file.close();
+    }
+  }
+  return pkt;
 }
 
 bool Fork::allowForward(const mesh::Packet* packet) {

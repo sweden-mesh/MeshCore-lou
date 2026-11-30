@@ -78,6 +78,9 @@ class MqttControl {
   Mcc3Keys _rekey_mcc3;
   char _rekey_key_for[PUB_KEY_SIZE * 2 + 1];
   bool _rekey_done;
+  // The last remote advert (mqttCtrlAdvertWait), RAM only: a restart allows one more.
+  bool _advert_sent = false;
+  uint32_t _advert_ms = 0;
   uint8_t _node_key[PUB_KEY_SIZE];
 #ifdef WITH_MQTT_BRIDGE
   MqttCtrlQueue _queue;                        // arrivals, MQTT event task to loop task
