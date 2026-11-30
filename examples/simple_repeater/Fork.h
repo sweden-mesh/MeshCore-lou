@@ -35,6 +35,10 @@
 #if defined(WITH_MQTT_COMMAND) && !defined(NO_FORK_UPKEEP) && !defined(NO_FORK_MESH_CLOCK)
   #define FORK_MESH_CLOCK 1
 #endif
+// Retransmit suppression and contention (retx.*); NO_FORK_RETX leaves them out likewise.
+#if !defined(NO_FORK_UPKEEP) && !defined(NO_FORK_RETX)
+  #define FORK_RETX 1
+#endif
 
 class MyMesh;
 #ifdef WITH_MQTT_BRIDGE
@@ -65,8 +69,10 @@ class Fork {
   uint16_t _cutoff_mv = 0;                     // the last reading
   unsigned long _advert_spread_for = 0;        // the flood advert timer as last pushed back
   UpkeepAdverts _adverts = {};
+#ifdef FORK_RETX
   UpkeepLoad _load = {};                       // the channel's busy share (retx.stretch)
   UpkeepPending _pending = {};                 // copies heard of floods held to retransmit (retx.dups)
+#endif
   uint32_t _stamp_saved = 0;                   // the advert timestamp on flash (/advstamp)
   uint32_t _stamp_last = 0;                    // ... and the last one sent since boot
 #ifdef FORK_MESH_CLOCK
@@ -296,13 +302,16 @@ public:
   // MyMesh::createSelfAdvert's packet, its timestamp kept above every one sent before
   // (helpers/UpkeepLogic.h, "the advert's timestamp").
   mesh::Packet* stampAdvert(mesh::Packet* pkt);
-  // Every packet heard, before Mesh reads it, and the flood retransmit delay upstream drew:
-  // retransmit suppression and contention (helpers/UpkeepLogic.h, retx.*).
-  void onHeard(const mesh::Packet* pkt);
-  uint32_t stretchDelay(uint32_t delay_ms);
 #else
   bool allowForward(const mesh::Packet*) { return true; }
   mesh::Packet* stampAdvert(mesh::Packet* pkt) { return pkt; }
+#endif
+  // Every packet heard, before Mesh reads it, and the flood retransmit delay upstream drew:
+  // retransmit suppression and contention (helpers/UpkeepLogic.h, retx.*).
+#ifdef FORK_RETX
+  void onHeard(const mesh::Packet* pkt);
+  uint32_t stretchDelay(uint32_t delay_ms);
+#else
   void onHeard(const mesh::Packet*) { }
   uint32_t stretchDelay(uint32_t delay_ms) { return delay_ms; }
 #endif

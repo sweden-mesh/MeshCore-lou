@@ -128,4 +128,5 @@ set retx.window <10-3600>  seconds, 60 by default
 ```
 
 A dropped retransmit is airtime saved, and a flood that only this node would have carried further
-is lost: whether either rule helps is a matter for the before-and-after nights.
+is lost: whether either rule helps is a matter for the before-and-after nights. The Wio-E5 mini's
+`rc` image has neither, for want of flash (`NO_FORK_RETX`).

@@ -175,6 +175,7 @@ void Fork::onAdvert(const mesh::Identity& id, uint32_t timestamp, const uint8_t*
 }
 #endif
 
+#ifdef FORK_RETX
 // Every packet heard, before Mesh reads it: its airtime is the channel's load, and a copy of a
 // flood this node holds to retransmit counts towards retx.dups (helpers/UpkeepLogic.h).
 void Fork::onHeard(const mesh::Packet* pkt) {
@@ -203,6 +204,7 @@ uint32_t Fork::stretchDelay(uint32_t delay_ms) {
   const uint32_t load = upkeepLoadPermille(&_load, _mesh._ms->getMillis(), (uint32_t)_upkeep.retx_window * 1000UL);
   return upkeepStretchDelay(delay_ms, _upkeep.retx_stretch, load);
 }
+#endif
 
 bool Fork::allowForward(const mesh::Packet* packet) {
   if (_cutoff.cut) return false;
@@ -300,6 +302,7 @@ bool Fork::handleUpkeepCommand(char* command, char* reply) {
     return true;
   }
 #endif
+#ifdef FORK_RETX
   if (strcmp(command, "get retx") == 0) {
     sprintf(reply, "> dups %u, stretch %u.%u, window %u s, channel %u per mille busy, %u dropped",
             _upkeep.retx_dups, _upkeep.retx_stretch / 10, _upkeep.retx_stretch % 10, _upkeep.retx_window,
@@ -313,25 +316,37 @@ bool Fork::handleUpkeepCommand(char* command, char* reply) {
                                                                                   : _upkeep.retx_window);
     return true;
   }
-  if (memcmp(command, "set retx.", 9) == 0) {
-    const char* name = &command[9];
-    if (memcmp(name, "dups ", 5) == 0 && upkeepParseNumber(&name[5], 0, UPKEEP_RETX_DUPS_MAX, &v)) {
-      _upkeep.retx_dups = (uint8_t)v;
-    } else if (memcmp(name, "stretch ", 8) == 0 && upkeepParseNumber(&name[8], 0, UPKEEP_RETX_STRETCH_MAX, &v)) {
-      _upkeep.retx_stretch = (uint8_t)v;
-    } else if (memcmp(name, "window ", 7) == 0 &&
-               upkeepParseNumber(&name[7], UPKEEP_RETX_WINDOW_MIN, UPKEEP_RETX_WINDOW_MAX, &v)) {
-      _upkeep.retx_window = (uint16_t)v;
-    } else {
-      sprintf(reply, "Err - use: set retx.dups <0-%d> (0 off), set retx.stretch <0-%d> (tenths, 0 off), "
-              "set retx.window <%d-%d> (s)", UPKEEP_RETX_DUPS_MAX, UPKEEP_RETX_STRETCH_MAX,
-              UPKEEP_RETX_WINDOW_MIN, UPKEEP_RETX_WINDOW_MAX);
+  if (memcmp(command, "set retx.dups ", 14) == 0) {
+    if (!upkeepParseNumber(&command[14], 0, UPKEEP_RETX_DUPS_MAX, &v)) {
+      sprintf(reply, "Err - use: set retx.dups <0-%d>, copies heard, 0 = off", UPKEEP_RETX_DUPS_MAX);
       return true;
     }
+    _upkeep.retx_dups = (uint8_t)v;
     upkeepSave();
     strcpy(reply, "OK");
     return true;
   }
+  if (memcmp(command, "set retx.stretch ", 17) == 0) {
+    if (!upkeepParseNumber(&command[17], 0, UPKEEP_RETX_STRETCH_MAX, &v)) {
+      sprintf(reply, "Err - use: set retx.stretch <0-%d>, tenths, 0 = off", UPKEEP_RETX_STRETCH_MAX);
+      return true;
+    }
+    _upkeep.retx_stretch = (uint8_t)v;
+    upkeepSave();
+    strcpy(reply, "OK");
+    return true;
+  }
+  if (memcmp(command, "set retx.window ", 16) == 0) {
+    if (!upkeepParseNumber(&command[16], UPKEEP_RETX_WINDOW_MIN, UPKEEP_RETX_WINDOW_MAX, &v)) {
+      sprintf(reply, "Err - use: set retx.window <%d-%d>, seconds", UPKEEP_RETX_WINDOW_MIN, UPKEEP_RETX_WINDOW_MAX);
+      return true;
+    }
+    _upkeep.retx_window = (uint16_t)v;
+    upkeepSave();
+    strcpy(reply, "OK");
+    return true;
+  }
+#endif
   if (strcmp(command, "get advert.spread") == 0) {
     sprintf(reply, "> %u", _upkeep.spread_min);
     return true;
