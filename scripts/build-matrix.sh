@@ -101,6 +101,9 @@ NO_FIT="${NO_FIT-wio-e5-mini_repeater-arrc}"
 # Images the reporting ladder (lou-21) does not fit, built with NO_FORK_LADDER: they announce by
 # flood every 23 hours. The STM32WLE5 arrc images were 1.8 KB over with it; rc fits.
 NO_LADDER="${NO_LADDER-RAK_3x72_repeater-arrc Tiny_Relay_repeater-arrc wio-e5_repeater-arrc}"
+# Images upkeep (lou-21, docs/upkeep.md) does not fit even then, built with NO_FORK_UPKEEP as well:
+# 1 272 B were free in each, upkeep is about 3.3 KB.
+NO_UPKEEP="${NO_UPKEEP-RAK_3x72_repeater-arrc Tiny_Relay_repeater-arrc wio-e5_repeater-arrc}"
 
 for combo in $COMBOS; do
   flags_for "$combo" >/dev/null || { echo "not a combination for $BASE: '$combo'" >&2; exit 2; }
@@ -122,6 +125,7 @@ for combo in $COMBOS; do
     case " $QUIET_ENVS " in *" $env "*) quiet=1 ;; esac
     extra="${quiet:+ -UMQTT_DEBUG}"
     case " $NO_LADDER " in *" $variant "*) extra="$extra -DNO_FORK_LADDER=1" ;; esac
+    case " $NO_UPKEEP " in *" $variant "*) extra="$extra -DNO_FORK_UPKEEP=1" ;; esac
     if [ $DRY -eq 1 ]; then
       echo "$env $combo flags='$flags$extra' version=<mcu>-$BASE_VERSION-$REV-$combo variant=$variant${quiet:+ quiet}"
       continue

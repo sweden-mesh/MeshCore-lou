@@ -29,6 +29,10 @@ A core image also carries RX power saving, from IoTThinks' PowerSaving 18: the r
 between short listening windows, off until `set radio.rxps` switches it on (on `fork/core`,
 `docs/rx-power-saving.md`). An Observer image does not: its Wi-Fi draws far more than the radio.
 
+Every image of this fork carries upkeep from lou-21 ([upkeep.md](upkeep.md)): a battery cut-off
+for forwarding, on by default; a radio watchdog in the images without Wi-Fi; a random spread on
+the node's own flood advert; and a per-sender advert limit, off by default.
+
 An image says which combination it is in its version, which `ver` reports and every status
 publish carries: `<mcu>-v1.18.0-lou-<nn>-<features>-<hash>`, for example
 `esp32s3-v1.18.0-lou-15-arrc-1a2b3c4d` -- the image file's name; inside an Observer image

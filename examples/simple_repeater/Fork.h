@@ -4,6 +4,7 @@
 #include <Mesh.h>
 #include <helpers/IdentityStore.h>
 #include <helpers/LoginThrottle.h>
+#include <helpers/UpkeepLogic.h>
 #ifdef WITH_AUTO_REPLY
   #include "AutoReply.h"
 #endif
@@ -47,6 +48,26 @@ class MQTTBridge;
 class Fork {
   MyMesh& _mesh;
   LoginThrottle _logins = {};
+  // Upkeep (UpkeepHooks.cpp): the settings of /upkeep and what they watch. NO_FORK_UPKEEP
+  // leaves it out of an image whose flash it does not fit.
+#ifndef NO_FORK_UPKEEP
+  UpkeepConfig _upkeep;
+  UpkeepCutoff _cutoff = {};
+  uint32_t _cutoff_next = 0;                   // millis() of the next battery reading
+  uint32_t _cutoff_since = 0;                  // ... and of the last change of state
+  uint16_t _cutoff_mv = 0;                     // the last reading
+  unsigned long _advert_spread_for = 0;        // the flood advert timer as last pushed back
+  UpkeepAdverts _adverts = {};
+#ifndef WITH_MQTT_BRIDGE
+  UpkeepWatch _watch;                          // the Observer has its own, radio.watchdog
+  bool _watch_started = false;
+#endif
+
+  void upkeepBegin();
+  void upkeepSave();
+  void loopUpkeep();
+  bool handleUpkeepCommand(char* command, char* reply);
+#endif
 #ifdef WITH_MQTT_BRIDGE
   // Signed pull OTA, in every Observer image (ForkOta.cpp).
   bool _ota_auto = false;
@@ -249,6 +270,14 @@ public:
   // Returns true when a feature answered it in 'reply'. 'mesh_admin' is true only for a
   // command from a client logged in over the mesh with the admin password.
   bool handleCommand(uint32_t sender_timestamp, char* command, char* reply, bool mesh_admin);
+
+  // The end of MyMesh::allowPacketForward: false while the battery cut-off holds, and for a
+  // flood advert over its sender's advert.limit.
+#ifndef NO_FORK_UPKEEP
+  bool allowForward(const mesh::Packet* packet);
+#else
+  bool allowForward(const mesh::Packet*) { return true; }
+#endif
 
   // The failed-login throttle, around every password login (handleLoginReq).
   bool loginRefused(const mesh::Identity& sender);
