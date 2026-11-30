@@ -41,7 +41,7 @@ TEST(FilterParse, EveryConditionAndBackAgain) {
 TEST(FilterParse, AnythingElseIsRefused) {
   FilterRule r;
   for (const char* t : { "", "   ", "type=", "type=bogus", "type=16", "hops>", "hops>64", "hops>x",
-                         "from=4", "from=4AC", "from=4AC61A7F00", "from=zz", "reserve=0", "reserve=1001",
+                         "from=4", "from=A1B", "from=A1B2C3D400", "from=zz", "reserve=0", "reserve=1001",
                          "route=both", "unscoped unscoped", "type=txt type=ack", "everything", "hops>2x" }) {
     EXPECT_FALSE(filterParse(t, &r)) << t;
   }

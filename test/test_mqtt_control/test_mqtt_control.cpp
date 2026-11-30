@@ -1093,7 +1093,7 @@ TEST(Denylist, TheSerialOnlyDumpsAreListedSoTheTwoGatesAgree) {
 
 TEST(Denylist, TheAdmittedBareCommandsAndNothingUnlisted) {
   EXPECT_TRUE(allowed("neighbors"));
-  EXPECT_TRUE(allowed("neighbor.remove 4AC61A7F"));
+  EXPECT_TRUE(allowed("neighbor.remove A1B2C3D4"));
   EXPECT_TRUE(allowed("board"));
   EXPECT_TRUE(allowed("memory"));
   EXPECT_TRUE(allowed("clear stats"));
@@ -1756,7 +1756,7 @@ static const char* const known_commands[] = {
   "set mqtt.status on", "set mqtt.packets on", "set mqtt.raw on", "set mqtt.neighbors on",
   "set mqtt.presets 2", "set mqtt1.preset meshat.se", "set mqtt1.server mqtt.louie.se",
   "set mqtt2.username mcoar", "set mqtt2.password x", "set mqtt3.preset custom",
-  "set name Foo", "reboot", "clkreboot", "clear stats", "neighbor.remove 4AC61A7F",
+  "set name Foo", "reboot", "clkreboot", "clear stats", "neighbor.remove A1B2C3D4",
   "powersaving on", "gps on", "set ota.auto on", "set ota.check.hours 12",
   "cmd ping", "set autoreply.legacy off", "ota update",
   // the denied groups
@@ -2465,7 +2465,7 @@ TEST(Relay, AnEmptyAirBudgetStopsEveryForward) {
   EXPECT_TRUE(b.allows(t + MQTTCTRL_AIR_QUARTER_SECS, false, false));
 }
 
-// The way back to a sender (bench at Gisebo, 2026-11-23): kept for the three last answered.
+// The way back to a sender (a field test, 2026-11-23): kept for the three last answered.
 static void requesterKey(uint8_t* key, uint8_t first, uint8_t fill) {
   memset(key, fill, MQTTCTRL_REQUESTER_KEY_LEN);
   key[0] = first;
