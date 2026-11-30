@@ -271,7 +271,7 @@ TEST(UpkeepConfig, ShortUnknownOrOutOfRangeKeepsTheDefaults) {
   upkeepConfigDefaults(&d);
   EXPECT_FALSE(upkeepConfigDecode(buf, sizeof(buf) - 1, &d));
   EXPECT_FALSE(upkeepConfigDecode(NULL, sizeof(buf), &d));
-  buf[0] = 3;
+  buf[0] = UPKEEP_CONFIG_VERSION + 1;
   EXPECT_FALSE(upkeepConfigDecode(buf, sizeof(buf), &d));
   buf[0] = UPKEEP_CONFIG_VERSION;
   buf[2] = 0xFF; buf[3] = 0xFF;                       // stop above resume
@@ -304,6 +304,74 @@ TEST(UpkeepConfig, VersionOneReadsWithTheMeshClockOn) {
   EXPECT_EQ(4, d.advert_limit);
   buf[0] = 2;
   EXPECT_FALSE(upkeepConfigDecode(buf, UPKEEP_CONFIG_V1_BYTES, &d));
+  EXPECT_TRUE(upkeepConfigDecode(buf, UPKEEP_CONFIG_V2_BYTES, &d));
+  EXPECT_EQ(0, d.retx_dups);                        // a version 2 file: retransmits as upstream
+  EXPECT_EQ(UPKEEP_RETX_WINDOW_DEF, d.retx_window);
+  buf[0] = 3;
+  EXPECT_FALSE(upkeepConfigDecode(buf, UPKEEP_CONFIG_V2_BYTES, &d));
+}
+
+TEST(UpkeepConfig, TheRetransmitSettingsRoundTripAndKeepTheirRanges) {
+  UpkeepConfig c;
+  upkeepConfigDefaults(&c);
+  EXPECT_EQ(0, c.retx_dups);
+  EXPECT_EQ(0, c.retx_stretch);
+  c.retx_dups = 3;
+  c.retx_stretch = 20;
+  c.retx_window = 120;
+  uint8_t buf[UPKEEP_CONFIG_BYTES];
+  upkeepConfigEncode(&c, buf, sizeof(buf));
+  UpkeepConfig d;
+  upkeepConfigDefaults(&d);
+  ASSERT_TRUE(upkeepConfigDecode(buf, sizeof(buf), &d));
+  EXPECT_EQ(3, d.retx_dups);
+  EXPECT_EQ(20, d.retx_stretch);
+  EXPECT_EQ(120, d.retx_window);
+  buf[12] = 99; buf[13] = 200; buf[14] = 1; buf[15] = 0;
+  upkeepConfigDefaults(&d);
+  ASSERT_TRUE(upkeepConfigDecode(buf, sizeof(buf), &d));
+  EXPECT_EQ(0, d.retx_dups);
+  EXPECT_EQ(0, d.retx_stretch);
+  EXPECT_EQ(UPKEEP_RETX_WINDOW_DEF, d.retx_window);
+}
+
+// ---- retransmits ----
+
+TEST(UpkeepLoad, TheBusyShareOfTheLastWindowAndThisOne) {
+  UpkeepLoad l = {};
+  const uint32_t W = 60000;
+  l.start_ms = 1000;
+  upkeepLoadAdd(&l, 2000, W, 6000);
+  EXPECT_EQ(6000u * 1000 / (W + 1000), upkeepLoadPermille(&l, 2000, W));
+  upkeepLoadAdd(&l, 61500, W, 3000);                // a new window: the first is the last full one
+  EXPECT_EQ(6000u, l.prev_busy_ms);
+  EXPECT_EQ(3000u, l.busy_ms);
+  EXPECT_EQ(9000u * 1000 / (W + 500), upkeepLoadPermille(&l, 61500, W));
+  EXPECT_EQ(0u, upkeepLoadPermille(&l, 61500 + 3 * W, W));   // quiet for two windows: nothing
+}
+
+TEST(UpkeepLoad, NeverMoreThanAllOfIt) {
+  UpkeepLoad l = {};
+  upkeepLoadAdd(&l, 10, 10000, 50000);
+  EXPECT_EQ(1000u, upkeepLoadPermille(&l, 10, 10000));
+}
+
+TEST(UpkeepStretch, OffOrIdleIsUpstreamsDelay) {
+  EXPECT_EQ(800u, upkeepStretchDelay(800, 0, 900));
+  EXPECT_EQ(800u, upkeepStretchDelay(800, 20, 0));
+  EXPECT_EQ(1600u, upkeepStretchDelay(800, 20, 500));   // twice the busy half: 2.0 x 0.5 = +100 %
+  EXPECT_EQ(800u + 80u, upkeepStretchDelay(800, 10, 100));
+}
+
+TEST(UpkeepPending, DroppedAtTheNthCopyAndOffWithZero) {
+  UpkeepPending p = {};
+  const uint8_t a[4] = { 1, 2, 3, 4 }, b[4] = { 9, 9, 9, 9 };
+  EXPECT_FALSE(upkeepPendingCopy(&p, a, 0));
+  EXPECT_FALSE(upkeepPendingCopy(&p, a, 2));
+  EXPECT_FALSE(upkeepPendingCopy(&p, b, 2));
+  EXPECT_TRUE(upkeepPendingCopy(&p, a, 2));
+  EXPECT_EQ(1u, p.dropped);
+  EXPECT_TRUE(upkeepPendingCopy(&p, b, 1));
 }
 
 TEST(UpkeepConfig, Thresholds) {

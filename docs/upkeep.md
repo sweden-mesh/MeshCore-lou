@@ -107,3 +107,26 @@ key and neither offer nor take; nor does the Wio-E5 mini's `rc` image, for want 
 get clock.mesh             > on, 2 times, last from 4AC61A7F
 set clock.mesh on|off      both offering and taking
 ```
+
+## Retransmit suppression and contention
+
+Two rules for the floods a repeater passes on, both off by default and every threshold a setting
+(operator 2026-11-30: built now, the values to come from measurement on more than one mesh).
+
+- `retx.dups N`: a flood this node holds to retransmit (upstream's random delay) is dropped once
+  it has heard N other copies of it, since its neighbours have carried it already. 0 is off.
+- `retx.stretch S`: the flood retransmit delay is stretched by S tenths times the share of the
+  channel that was busy with what this node heard over the last `retx.window` seconds (the last
+  full window and the part of this one), so a crowded channel spreads the retransmits further.
+  `retx.stretch 20` on a channel busy half the time doubles the delay. 0 is off.
+
+```
+get retx                   > dups 0, stretch 0.0, window 60 s, channel 41 per mille busy, 0 dropped
+set retx.dups <0-15>
+set retx.stretch <0-100>   tenths
+set retx.window <10-3600>  seconds, 60 by default
+```
+
+A dropped retransmit is airtime saved, and a flood that only this node would have carried further
+is lost: whether either rule helps is a matter for the before-and-after nights. The Wio-E5 mini's
+`rc` image has neither, for want of flash (`NO_FORK_RETX`).

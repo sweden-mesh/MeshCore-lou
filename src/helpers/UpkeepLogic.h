@@ -221,15 +221,95 @@ static inline bool upkeepAdvertStampSave(uint32_t stamp, uint32_t saved) {
   return stamp >= UPKEEP_CLOCK_FLOOR && stamp > saved + UPKEEP_STAMP_SAVE_SECS;
 }
 
+// ---- retransmit suppression and contention (L21-I3) ---------------------------------------
+//
+// Both off by default (operator 2026-11-30: built now, every threshold a setting, values from
+// measurement later). `retx.dups` N: a flood this node holds to retransmit is dropped once it
+// has heard N other copies of it, as the neighbours have carried it already. `retx.stretch` S
+// (tenths): the flood retransmit delay is stretched by S/10 times the share of the last
+// `retx.window` seconds the channel was busy with what this node heard, so a crowded channel
+// spreads the retransmits further.
+#define UPKEEP_RETX_DUPS_MAX        15
+#define UPKEEP_RETX_STRETCH_MAX     100     // tenths: at most 10 times the busy share
+#define UPKEEP_RETX_WINDOW_DEF      60      // seconds
+#define UPKEEP_RETX_WINDOW_MIN      10
+#define UPKEEP_RETX_WINDOW_MAX      3600
+#define UPKEEP_RETX_PENDING         8
+
+// The channel's busy share, in two buckets of `window` each: the one filling and the last full.
+struct UpkeepLoad {
+  uint32_t start_ms;
+  uint32_t busy_ms;
+  uint32_t prev_busy_ms;
+};
+
+static inline void upkeepLoadRoll(UpkeepLoad* l, uint32_t now_ms, uint32_t window_ms) {
+  const uint32_t age = now_ms - l->start_ms;
+  if (age < window_ms) return;
+  l->prev_busy_ms = age < 2 * window_ms ? l->busy_ms : 0;
+  l->busy_ms = 0;
+  l->start_ms = now_ms - (age % window_ms);
+}
+
+static inline void upkeepLoadAdd(UpkeepLoad* l, uint32_t now_ms, uint32_t window_ms, uint32_t airtime_ms) {
+  upkeepLoadRoll(l, now_ms, window_ms);
+  l->busy_ms += airtime_ms;
+}
+
+// Per mille of the last full window and the part of this one.
+static inline uint32_t upkeepLoadPermille(UpkeepLoad* l, uint32_t now_ms, uint32_t window_ms) {
+  upkeepLoadRoll(l, now_ms, window_ms);
+  const uint32_t span = window_ms + (now_ms - l->start_ms);
+  const uint64_t busy = (uint64_t)l->busy_ms + l->prev_busy_ms;
+  const uint64_t p = busy * 1000 / (span ? span : 1);
+  return p > 1000 ? 1000 : (uint32_t)p;
+}
+
+static inline uint32_t upkeepStretchDelay(uint32_t delay_ms, uint8_t stretch_tenths, uint32_t load_permille) {
+  if (stretch_tenths == 0) return delay_ms;
+  const uint64_t d = (uint64_t)delay_ms * (10000ULL + (uint64_t)stretch_tenths * load_permille) / 10000ULL;
+  return d > 0xFFFFFFFFULL ? 0xFFFFFFFFu : (uint32_t)d;
+}
+
+// The copies heard of floods this node holds to retransmit, by the packet's hash. A count that
+// reaches `dups` says drop it; an entry whose packet has gone out is reused by the next.
+struct UpkeepPending {
+  uint8_t hash[UPKEEP_RETX_PENDING][4];
+  uint8_t copies[UPKEEP_RETX_PENDING];
+  uint8_t next;
+  uint32_t dropped;
+};
+
+// A copy heard of the held flood with `hash`: true when it is now to be dropped.
+static inline bool upkeepPendingCopy(UpkeepPending* p, const uint8_t* hash, uint8_t dups) {
+  if (dups == 0) return false;
+  int at = -1;
+  for (int i = 0; i < UPKEEP_RETX_PENDING; i++) {
+    if (p->copies[i] != 0 && memcmp(p->hash[i], hash, 4) == 0) { at = i; break; }
+  }
+  if (at < 0) {
+    at = p->next;
+    p->next = (uint8_t)((p->next + 1) % UPKEEP_RETX_PENDING);
+    memcpy(p->hash[at], hash, 4);
+    p->copies[at] = 0;
+  }
+  if (++p->copies[at] < dups) return false;
+  p->copies[at] = 0;
+  p->dropped++;
+  return true;
+}
+
 // ---- settings -----------------------------------------------------------------------------
 //
-// /upkeep, version 2: version, cutoff on, stop mV, resume mV, watchdog minutes, spread minutes,
-// advert limit, the owner's mesh clock on (MeshClockLogic.h); little-endian. Version 1 is the
-// same without the last byte. A file that is short or of an unknown version leaves the
-// defaults, and a value out of range takes its default.
-#define UPKEEP_CONFIG_VERSION   2
-#define UPKEEP_CONFIG_BYTES     12
+// /upkeep, version 3: version, cutoff on, stop mV, resume mV, watchdog minutes, spread minutes,
+// advert limit, the owner's mesh clock on (MeshClockLogic.h), retx.dups, retx.stretch,
+// retx.window (u16); little-endian. Version 1 ends before the mesh clock, version 2 after it.
+// A file that is short or of an unknown version leaves the defaults, and a value out of range
+// takes its default.
+#define UPKEEP_CONFIG_VERSION   3
+#define UPKEEP_CONFIG_BYTES     16
 #define UPKEEP_CONFIG_V1_BYTES  11
+#define UPKEEP_CONFIG_V2_BYTES  12
 
 struct UpkeepConfig {
   bool cutoff;
@@ -239,6 +319,9 @@ struct UpkeepConfig {
   uint16_t spread_min;
   uint8_t advert_limit;
   bool clock_mesh;
+  uint8_t retx_dups;
+  uint8_t retx_stretch;
+  uint16_t retx_window;
 };
 
 static inline void upkeepConfigDefaults(UpkeepConfig* c) {
@@ -249,6 +332,9 @@ static inline void upkeepConfigDefaults(UpkeepConfig* c) {
   c->spread_min = UPKEEP_SPREAD_DEF;
   c->advert_limit = UPKEEP_ADVERT_LIMIT_DEF;
   c->clock_mesh = true;
+  c->retx_dups = 0;
+  c->retx_stretch = 0;
+  c->retx_window = UPKEEP_RETX_WINDOW_DEF;
 }
 
 static inline bool upkeepThresholdsOk(uint16_t stop_mv, uint16_t resume_mv) {
@@ -266,12 +352,16 @@ static inline size_t upkeepConfigEncode(const UpkeepConfig* c, uint8_t* out, siz
   }
   out[10] = c->advert_limit;
   out[11] = c->clock_mesh ? 1 : 0;
+  out[12] = c->retx_dups;
+  out[13] = c->retx_stretch;
+  out[14] = (uint8_t)(c->retx_window & 0xFF);
+  out[15] = (uint8_t)(c->retx_window >> 8);
   return UPKEEP_CONFIG_BYTES;
 }
 
 static inline bool upkeepConfigDecode(const uint8_t* in, size_t len, UpkeepConfig* c) {
   if (in == NULL || len < UPKEEP_CONFIG_V1_BYTES || in[0] < 1 || in[0] > UPKEEP_CONFIG_VERSION) return false;
-  if (in[0] == 2 && len < UPKEEP_CONFIG_BYTES) return false;
+  if ((in[0] == 2 && len < UPKEEP_CONFIG_V2_BYTES) || (in[0] == 3 && len < UPKEEP_CONFIG_BYTES)) return false;
   uint16_t v[4];
   for (int i = 0; i < 4; i++) v[i] = (uint16_t)(in[2 + 2 * i] | (in[3 + 2 * i] << 8));
   c->cutoff = in[1] != 0;
@@ -283,6 +373,12 @@ static inline bool upkeepConfigDecode(const uint8_t* in, size_t len, UpkeepConfi
   if (v[3] <= UPKEEP_SPREAD_MAX) c->spread_min = v[3];
   c->advert_limit = in[10];
   if (in[0] >= 2) c->clock_mesh = in[11] != 0;
+  if (in[0] >= 3) {
+    if (in[12] <= UPKEEP_RETX_DUPS_MAX) c->retx_dups = in[12];
+    if (in[13] <= UPKEEP_RETX_STRETCH_MAX) c->retx_stretch = in[13];
+    const uint16_t w = (uint16_t)(in[14] | (in[15] << 8));
+    if (w >= UPKEEP_RETX_WINDOW_MIN && w <= UPKEEP_RETX_WINDOW_MAX) c->retx_window = w;
+  }
   return true;
 }
 

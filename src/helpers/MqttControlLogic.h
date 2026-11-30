@@ -713,8 +713,13 @@ static inline bool mqttCtrlCommandDenied(const char* command, size_t len) {
 // the triggers and the `autoreply` settings do not exist, and are refused here as
 // not-allowed: the CLI would only answer "unknown", and a trigger would first have
 // spent the transmit budget on nothing (TODO 22a ruling 10).
+static inline bool mqttCtrlMeshClockStep(const char* command, size_t len, uint32_t* epoch);
+static inline MqttCtrlResult mqttCtrlMeshCheckClockStep(uint32_t epoch, uint32_t expiry);
+
 static inline bool mqttCtrlCommandAllowed(const char* command, size_t len, bool auto_reply) {
   if (!mqttCtrlCommandCharsOk(command, len)) return false;
+  // lou-21: a whole clock step, judged by its own expiry in mqttCtrlAuthorise before this.
+  if (mqttCtrlMeshClockStep(command, len, NULL)) return true;
   if (mqttCtrlCommandDenied(command, len)) return false;
   if (!auto_reply && (mqttCtrlPrefixWithBoundary(command, len, "trigger") ||
                       mqttCtrlPrefixWithBoundary(command, len, "set autoreply") ||
@@ -789,9 +794,6 @@ static inline bool mqttCtrlIsTransmitCommand(const char* command, size_t len) {
 // so belongs to the firmware. Runs the order from the ADR, stopping at the first
 // refusal. The caller opens the seal and checks the signature before this call, then
 // persists the counter, then executes.
-static inline bool mqttCtrlMeshClockStep(const char* command, size_t len, uint32_t* epoch);
-static inline MqttCtrlResult mqttCtrlMeshCheckClockStep(uint32_t epoch, uint32_t expiry);
-
 static inline MqttCtrlResult mqttCtrlAuthorise(const MqttCtrlEnvelope* env,
                                                uint32_t last_counter, uint32_t now,
                                                bool auto_reply) {
