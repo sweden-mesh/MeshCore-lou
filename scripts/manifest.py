@@ -4,7 +4,7 @@ the release key is (TODO 22a rulings 15, 22; docs/ota.md).
 
     manifest.py unsigned <image.bin> <variant> <features> <version> <base-version> <build>
                          <partsig-file> <out.json>
-    manifest.py alias <arrc.unsigned.json> ar|rc <out.json>
+    manifest.py alias <arrc|asarrc .unsigned.json> ar|rc|arrc <out.json>
     manifest.py candidate <candidate-dir>
     manifest.py sign <unsigned.json> <image.bin> <file-url> <release-key-file> <out.json>
     manifest.py verify <manifest.json> <release-pubkey-hex>
@@ -39,8 +39,11 @@ import secrets
 import sys
 
 FEATURE_TOKENS = ("as", "ar", "rc", "asar", "asrc", "arrc", "asarrc")
-FULL = "arrc"                    # the one image of an Observer board from lou-21
-ALIAS_FEATURES = ("ar", "rc")    # the images its nodes may still run, each sent to the full one
+# The one image of an Observer board, by release: arrc in lou-21, asarrc from lou-22. Each full
+# image is offered, through an alias, to the board's nodes on every older combination.
+ALIASES_OF = {"arrc": ("ar", "rc"), "asarrc": ("ar", "rc", "arrc")}
+FULL = "asarrc"                  # the current one
+ALIAS_FEATURES = ALIASES_OF[FULL]
 OBSERVER_ENV = "_observer_mqtt"
 
 
@@ -78,14 +81,15 @@ def check_names(variant, features, version, alias_of=None):
     if alias_of is None:
         return None
     env = variant[:-len(features) - 1]
-    if features not in ALIAS_FEATURES:
-        return f"an alias is for {' or '.join(ALIAS_FEATURES)}, not {features}"
-    if features_of_version(version) != FULL:
-        return f"an alias offers the {FULL} image, and version {version} is not one"
+    full = features_of_version(version)
+    if full not in ALIASES_OF:
+        return f"an alias offers a full image ({' or '.join(ALIASES_OF)}), and version {version} is not one"
+    if features not in ALIASES_OF[full]:
+        return f"an alias of {full} is for {' or '.join(ALIASES_OF[full])}, not {features}"
     if not env.endswith(OBSERVER_ENV):
         return f"{variant} is not an Observer image, and only those have aliases"
-    if alias_of != f"{env}-{FULL}":
-        return f"{variant} is an alias of {env}-{FULL}, not of {alias_of}"
+    if alias_of != f"{env}-{full}":
+        return f"{variant} is an alias of {env}-{full}, not of {alias_of}"
     return None
 
 
@@ -103,11 +107,12 @@ def unsigned(image, variant, features, version, base, build, partsig_file, out):
 
 def alias(full_json, features, out):
     m = json.load(open(full_json, encoding="utf-8"))
-    if "sig" in m or "sig2" in m or "aliasOf" in m or m.get("features") != FULL:
-        sys.exit(f"{full_json} is not the unsigned manifest of an {FULL} image")
+    full_features = m.get("features")
+    if "sig" in m or "sig2" in m or "aliasOf" in m or full_features not in ALIASES_OF:
+        sys.exit(f"{full_json} is not the unsigned manifest of a full image ({' or '.join(ALIASES_OF)})")
     full = m.get("variant", "")
-    a = dict(m, variant=full[:-len(FULL)] + features, features=features, aliasOf=full)
-    problem = (check_names(full, FULL, m.get("version", ""))
+    a = dict(m, variant=full[:-len(full_features)] + features, features=features, aliasOf=full)
+    problem = (check_names(full, full_features, m.get("version", ""))
                or check_names(a["variant"], features, a["version"], full))
     if problem:
         sys.exit(problem)
@@ -145,11 +150,11 @@ def candidate(cand_dir):
         for m in of:
             if m.get("aliasOf") is not None and m["aliasOf"] != f"{env}-{features}":
                 problems.append(f"{m.get('variant')} is an alias of {m['aliasOf']}, but describes {name}")
-        if features == FULL:
-            for old in ALIAS_FEATURES:
+        if features in ALIASES_OF:
+            for old in ALIASES_OF[features]:
                 if f"{env}-{old}" not in variants:
                     problems.append(f"{env}: nothing is offered to its {old} nodes (no {env}-{old} "
-                                    f"manifest, its own or an alias of {env}-{FULL})")
+                                    f"manifest, its own or an alias of {env}-{features})")
     for p in problems:
         print(p)
     return 1 if problems else 0
