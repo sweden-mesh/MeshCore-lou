@@ -8,6 +8,10 @@
 #include <helpers/MeshClockLogic.h>
 #include <helpers/AdvertDataHelpers.h>
 #include <helpers/FilterLogic.h>
+#ifdef WITH_AUTO_SCOPE
+  #include <helpers/AutoScope.h>
+  #include "RateLimiter.h"
+#endif
 #ifdef WITH_AUTO_REPLY
   #include "AutoReply.h"
 #endif
@@ -104,6 +108,25 @@ class Fork {
   void upkeepSave();
   void loopUpkeep();
   bool handleUpkeepCommand(char* command, char* reply);
+#endif
+#ifdef WITH_AUTO_SCOPE
+  // Auto-scope (AutoScopeHooks.cpp): the declaration in /autoscope, its beacon, and what the
+  // neighbours declare.
+  char _as_name[AUTOSCOPE_MAX_NAME + 1] = {0};   // the declared domain, "" for none
+  uint16_t _as_beacon_mins = AUTOSCOPE_BEACON_MINS;
+  unsigned long _as_interval_end = 0, _as_fire = 0;
+  uint8_t _as_heard_same = 0;                  // replies with our fingerprint heard this interval
+  AutoScopeTable _as_heard;
+  RateLimiter _as_answers{4, 120};             // replies: at most 4 every 2 minutes
+  RateLimiter _as_checks{1, 120};              // 'region client-default <check>': 1 every 2 minutes
+
+  void autoScopeBegin();
+  void autoScopeLoop();
+  const RegionEntry* autoScopeDeclared();
+  uint16_t autoScopeFingerprint(const RegionEntry* r);
+  bool autoScopeReply(uint32_t tag);
+  bool autoScopeSave(const char* name, uint16_t mins);
+  bool handleAutoScopeCommand(char* command, char* reply);
 #endif
 #ifdef WITH_MQTT_BRIDGE
   // Signed pull OTA, in every Observer image (ForkOta.cpp).
@@ -294,6 +317,16 @@ class Fork {
 
 public:
   explicit Fork(MyMesh& mesh) : _mesh(mesh) { }
+
+  // Auto-scope: a zero-hop control packet of its own (request or reply), before the others
+  // read it; and the FEAT2 value of this node's advert, 0 for none.
+#ifdef WITH_AUTO_SCOPE
+  bool onAutoScope(mesh::Packet* pkt);
+  uint16_t advertFeat2();
+#else
+  bool onAutoScope(mesh::Packet*) { return false; }
+  uint16_t advertFeat2() { return 0; }
+#endif
 
   // After the ACL is loaded: each feature reads its own settings file.
   void begin(FILESYSTEM* fs);

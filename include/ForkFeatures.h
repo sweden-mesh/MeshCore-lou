@@ -5,7 +5,8 @@
 
 // The fork's features, chosen when an image is built and never at runtime:
 //
-//   WITH_AUTO_SCOPE     as  auto-scope (reserved: there is no code for it yet)
+//   WITH_AUTO_SCOPE     as  auto-scope: the declared domain, its beacon and the mismatch report
+//                           (AutoScopeHooks.cpp, docs/auto_scope.md)
 //   WITH_AUTO_REPLY     ar  auto-reply, the regional test channel and private tests
 //   WITH_MQTT_COMMAND   rc  remote command, signed commands over the Observer's MQTT and
 //                           the mesh; without the Observer bridge, over the mesh alone
@@ -15,10 +16,6 @@
 // feature that is off contributes no code, no CLI command and no file access: its
 // settings file is left exactly as the last build that had it wrote it. Signed
 // pull OTA is not a feature: every Observer image of this fork carries it (docs/fork.md).
-
-#if defined(WITH_AUTO_SCOPE)
-  #error "WITH_AUTO_SCOPE is reserved: auto-scope has no code in this tree yet"
-#endif
 
 #ifdef WITH_AUTO_SCOPE
   #define FORK_AUTO_SCOPE   1

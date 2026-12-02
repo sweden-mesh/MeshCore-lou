@@ -3,22 +3,12 @@
 #include <Arduino.h>   // needed for PlatformIO
 #include <Packet.h>
 #include "TransportKeyStore.h"
+#include "RegionEntry.h"
 
 #ifndef MAX_REGION_ENTRIES
   #define MAX_REGION_ENTRIES  32
 #endif
 
-#define REGION_DENY_FLOOD   0x01
-#define REGION_DENY_DIRECT  0x02   // reserved for future
-
-struct RegionEntry {
-  uint16_t id;
-  uint16_t parent;
-  uint8_t flags;
-  char name[31];
-
-  bool isWildcard() const { return id == 0; }
-};
 
 class RegionMap {
   TransportKeyStore* _store;

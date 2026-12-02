@@ -50,8 +50,7 @@ RegionMap::RegionMap(TransportKeyStore& store) : _store(&store) {
 }
 
 bool RegionMap::is_name_char(uint8_t c) {
-  // accept all alpha-num or accented characters, but exclude most punctuation chars
-  return c == '-' || c == '$' || c == '#' || (c >= '0' && c <= '9') || c >= 'A';
+  return region_is_name_char(c);
 }
 
 static const char* skip_hash(const char* name) {
