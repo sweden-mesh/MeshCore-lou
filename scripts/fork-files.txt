@@ -8,6 +8,7 @@ docs/quick-check-guide.md
 docs/upkeep.md
 docs/filter.md
 docs/auto_scope.md
+docs/auto-scope-guide.md
 examples/simple_repeater/AutoReply.cpp
 examples/simple_repeater/AutoReply.h
 examples/simple_repeater/AutoReplyHooks.cpp
