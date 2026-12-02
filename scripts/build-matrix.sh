@@ -4,9 +4,10 @@
 #
 #   scripts/build-matrix.sh [-c "ar rc arrc"] [-b "env ..."] [-r lou-14] [-o DIR] [-n]
 #
-#   -c  combinations, the codes as/ar/rc run together in that order. Default: arrc on
-#       fork/observer, the one full image a board gets from lou-21 (each feature is off until
-#       a setting switches it on); ar rc arrc on fork/core, where rc is mesh only.
+#   -c  combinations, the codes as/ar/rc run together in that order. Default (lou-22, operator
+#       2026-12-02): asarrc, the one full image a board gets (each feature is off until a setting
+#       switches it on); on fork/core the boards in SMALL, which it does not fit, get asar and
+#       asrc instead. rc without the Observer is mesh only.
 #   -b  boards (env names). Default: every *_repeater_observer_mqtt env on fork/observer,
 #       scripts/boards-core.txt on fork/core. "all": every *_repeater_observer_mqtt env on
 #       fork/observer, every *_repeater env on fork/core -- the sweep for which boards fit.
@@ -19,10 +20,10 @@
 #   OTA_VARIANT      = <env>-<features>     the manifest this image asks its channel for
 # and build.sh build-firmware. The images keep build.sh's names,
 # <env>-<mcu>-v1.17.1-lou-14-<features>-<hash>.bin. Each Observer image also gets
-# <OTA_VARIANT>.unsigned.json, its manifest without signatures (scripts/manifest.py), and an
-# Observer arrc image an alias manifest for each of ar and rc this run does not build: the
-# board's nodes on those images ask for <env>-ar.json and <env>-rc.json, and from lou-21 are
-# answered with the full image. Images without the Observer bridge have no pull OTA, and
+# <OTA_VARIANT>.unsigned.json, its manifest without signatures (scripts/manifest.py), and the
+# Observer's full image (asarrc from lou-22, arrc in lou-21) an alias manifest for each of ar, rc
+# and arrc this run does not build: the board's nodes on those images ask for <env>-ar.json,
+# <env>-rc.json and <env>-arrc.json, and are answered with the full image. Images without the Observer bridge have no pull OTA, and
 # their OTA_VARIANT goes unused.
 #
 # An Observer image carries two update addresses: the latest full release, which it follows
@@ -52,9 +53,19 @@ while getopts "c:b:r:o:n" opt; do
 done
 
 if [ -f src/helpers/bridges/MQTTBridge.h ]; then BASE=observer; else BASE=core; fi
+# The STM32WLE5 boards (229 376 B of flash): asarrc is 15-23 KB over even trimmed; asar and asrc
+# fit with every trim below (93.5-98.1 % of flash, sweep 2026-12-02).
+SMALL="${SMALL-RAK_3x72_repeater Tiny_Relay_repeater wio-e5_repeater wio-e5-mini_repeater}"
+DEFAULT_COMBOS=0
 if [ -z "$COMBOS" ]; then
-  if [ "$BASE" = observer ]; then COMBOS="arrc"; else COMBOS="ar rc arrc"; fi
+  DEFAULT_COMBOS=1
+  if [ "$BASE" = observer ]; then COMBOS="asarrc"; else COMBOS="asarrc asar asrc"; fi
 fi
+# The default set: asarrc for a board, or asar and asrc for a board in SMALL, never both.
+skip_default() {
+  [ $DEFAULT_COMBOS -eq 1 ] || return 1
+  case " $SMALL " in *" $1 "*) [ "$2" = asarrc ] ;; *) [ "$2" != asarrc ] ;; esac
+}
 if [ -z "$BOARDS" ]; then
   if [ "$BASE" = observer ]; then
     BOARDS=$(bash build.sh list | awk '{print $1}' | grep '_repeater_observer_mqtt$' | LC_ALL=C sort)
@@ -100,17 +111,17 @@ QUIET_ENVS="${QUIET_ENVS:-Xiao_S3_WIO_repeater_observer_mqtt}"
 NO_FIT="${NO_FIT-wio-e5-mini_repeater-arrc}"
 # Images the reporting ladder (lou-21) does not fit, built with NO_FORK_LADDER: they announce by
 # flood every 23 hours. The STM32WLE5 arrc images were 1.8 KB over with it; rc fits.
-NO_LADDER="${NO_LADDER-RAK_3x72_repeater-arrc Tiny_Relay_repeater-arrc wio-e5_repeater-arrc}"
+NO_LADDER="${NO_LADDER-RAK_3x72_repeater-arrc Tiny_Relay_repeater-arrc wio-e5_repeater-arrc RAK_3x72_repeater-asar RAK_3x72_repeater-asrc Tiny_Relay_repeater-asar Tiny_Relay_repeater-asrc wio-e5_repeater-asar wio-e5_repeater-asrc wio-e5-mini_repeater-asar wio-e5-mini_repeater-asrc}"
 # Images upkeep (lou-21, docs/upkeep.md) does not fit even then, built with NO_FORK_UPKEEP as well:
 # 1 272 B were free in each, upkeep is about 3.3 KB.
-NO_UPKEEP="${NO_UPKEEP-RAK_3x72_repeater-arrc Tiny_Relay_repeater-arrc wio-e5_repeater-arrc}"
+NO_UPKEEP="${NO_UPKEEP-RAK_3x72_repeater-arrc Tiny_Relay_repeater-arrc wio-e5_repeater-arrc RAK_3x72_repeater-asar RAK_3x72_repeater-asrc Tiny_Relay_repeater-asar Tiny_Relay_repeater-asrc wio-e5_repeater-asar wio-e5_repeater-asrc wio-e5-mini_repeater-asar wio-e5-mini_repeater-asrc}"
 # Images the owner's mesh clock (lou-21, L21-I5) does not fit, built with NO_FORK_MESH_CLOCK:
 # the Wio-E5 mini's rc was 704 B over with it.
-NO_MESH_CLOCK="${NO_MESH_CLOCK-wio-e5-mini_repeater-rc}"
+NO_MESH_CLOCK="${NO_MESH_CLOCK-wio-e5-mini_repeater-rc RAK_3x72_repeater-asar RAK_3x72_repeater-asrc Tiny_Relay_repeater-asar Tiny_Relay_repeater-asrc wio-e5_repeater-asar wio-e5_repeater-asrc wio-e5-mini_repeater-asar wio-e5-mini_repeater-asrc}"
 # ... and the retransmit rules (L21-I3), built with NO_FORK_RETX: 1 256 B over with them.
-NO_RETX="${NO_RETX-wio-e5-mini_repeater-rc}"
+NO_RETX="${NO_RETX-wio-e5-mini_repeater-rc RAK_3x72_repeater-asar RAK_3x72_repeater-asrc Tiny_Relay_repeater-asar Tiny_Relay_repeater-asrc wio-e5_repeater-asar wio-e5_repeater-asrc wio-e5-mini_repeater-asar wio-e5-mini_repeater-asrc}"
 # ... and the forwarding filter (L21-I4), built with NO_FORK_FILTER: 3 040 B over with it.
-NO_FILTER="${NO_FILTER-wio-e5-mini_repeater-rc}"
+NO_FILTER="${NO_FILTER-wio-e5-mini_repeater-rc RAK_3x72_repeater-asar RAK_3x72_repeater-asrc Tiny_Relay_repeater-asar Tiny_Relay_repeater-asrc wio-e5_repeater-asar wio-e5_repeater-asrc wio-e5-mini_repeater-asar wio-e5-mini_repeater-asrc}"
 
 for combo in $COMBOS; do
   flags_for "$combo" >/dev/null || { echo "not a combination for $BASE: '$combo'" >&2; exit 2; }
@@ -121,12 +132,19 @@ LOGS="$OUT/logs"
 mkdir -p "$LOGS"
 failed=""
 n=0
-total=$(( $(echo $COMBOS | wc -w) * $(echo $BOARDS | wc -w) ))
+total=0
+for combo in $COMBOS; do
+  for env in $BOARDS; do
+    case " $NO_FIT " in *" $env-$combo "*) continue ;; esac
+    skip_default "$env" "$combo" || total=$((total + 1))
+  done
+done
 for combo in $COMBOS; do
   flags=$(flags_for "$combo")
   for env in $BOARDS; do
     variant="$env-$combo"
     case " $NO_FIT " in *" $variant "*) continue ;; esac
+    skip_default "$env" "$combo" && continue
     n=$((n + 1))
     quiet=""
     case " $QUIET_ENVS " in *" $env "*) quiet=1 ;; esac
@@ -176,8 +194,11 @@ for combo in $COMBOS; do
       python3 scripts/manifest.py unsigned "$img" "$variant" "$combo" "$ver" "$BASE_VERSION" \
         "${FIRMWARE_BUILD_NUMBER:-0}" "out/$env.partsig" "$OUT/$variant.unsigned.json" \
         || failed="$failed $variant(manifest)"
-      if [ "$combo" = arrc ]; then
-        for old in ar rc; do
+      # the full image answers for every older combination this run does not build: ar and rc
+      # (up to lou-20), arrc (lou-21)
+      if [ "$combo" = asarrc ] || [ "$combo" = arrc ]; then
+        for old in ar rc arrc; do
+          [ "$old" = "$combo" ] && continue
           case " $COMBOS " in *" $old "*) continue ;; esac
           python3 scripts/manifest.py alias "$OUT/$variant.unsigned.json" "$old" \
             "$OUT/$env-$old.unsigned.json" || failed="$failed $env-$old(alias)"
