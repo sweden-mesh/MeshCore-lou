@@ -127,7 +127,7 @@ class Alias(Case):
         for features in ("arrc", "as", "asar", "nope"):
             self.assertNotEqual(run("alias", full, features, self.path("x.json"), ok=False).returncode, 0)
         self.assertEqual(manifest.check_names(f"{ENV}-arrc", "arrc", "esp32s3-v1.18.0-lou-21-arrc-1a2b3c4d",
-                                              f"{ENV}-arrc"), "an alias is for ar or rc, not arrc")
+                                              f"{ENV}-arrc"), "an alias of arrc is for ar or rc, not arrc")
 
     def test_an_alias_for_a_core_image_is_refused(self):
         image, full = self.unsigned("arrc", env="RAK_4631_repeater")
@@ -156,6 +156,44 @@ class Alias(Case):
         own = dict(load(self.signed(full, image, f"{ENV}-arrc.json")), aliasOf=f"{ENV}-arrc")
         manifest.write(self.path("marked.json"), own)
         self.assertEqual(run("verify", self.path("marked.json"), self.pub, ok=False).returncode, 1)
+
+
+class Lou22(Case):
+    """From lou-22 the full image is asarrc, and its aliases also reach the board's arrc nodes."""
+
+    def image(self, features, env=ENV, where=None, rev="lou-22"):
+        return super().image(features, env, where, rev)
+
+    def test_the_asarrc_image_is_aliased_for_ar_rc_and_arrc(self):
+        image, full = self.unsigned("asarrc")
+        for old in ("ar", "rc", "arrc"):
+            out = self.path(f"{ENV}-{old}.unsigned.json")
+            run("alias", full, old, out)
+            a = load(out)
+            self.assertEqual((a["variant"], a["features"], a["aliasOf"]), (f"{ENV}-{old}", old, f"{ENV}-asarrc"))
+            self.assertIn("-lou-22-asarrc-", a["version"])
+            signed = self.signed(out, image, f"{ENV}-{old}.json")
+            self.assertEqual(run("verify", signed, self.pub).returncode, 0)
+
+    def test_an_alias_of_asarrc_for_itself_or_another_combination_is_refused(self):
+        _, full = self.unsigned("asarrc")
+        for features in ("asarrc", "as", "asar", "asrc"):
+            self.assertNotEqual(run("alias", full, features, self.path("x.json"), ok=False).returncode, 0)
+        self.assertIsNotNone(manifest.check_names(f"{ENV}-arrc", "arrc", "esp32s3-v1.18.0-lou-22-asarrc-1a2b3c4d",
+                                                  f"{ENV}-arrc"))
+        self.assertIsNone(manifest.check_names(f"{ENV}-arrc", "arrc", "esp32s3-v1.18.0-lou-22-asarrc-1a2b3c4d",
+                                               f"{ENV}-asarrc"))
+
+    def test_an_asarrc_image_that_leaves_arrc_nodes_without_a_manifest_is_refused(self):
+        cand = self.path("candidate-lou-22")
+        os.mkdir(cand)
+        _, full = self.unsigned("asarrc", where=cand)
+        for old in ("ar", "rc"):
+            run("alias", full, old, os.path.join(cand, f"{ENV}-{old}.unsigned.json"))
+        r = subprocess.run([sys.executable, os.path.join(ROOT, "scripts", "manifest.py"), "candidate", cand],
+                           capture_output=True, text=True)
+        self.assertEqual(r.returncode, 1)
+        self.assertIn("nothing is offered to its arrc nodes", r.stdout)
 
 
 class Real(Case):
