@@ -14,15 +14,18 @@ MeshCore. Two branches carry the fork: `fork/observer` (this one, on the Observe
 
 ## Flavours
 
-Each release is built in four flavours, all repeaters. The
-[firmware page](https://sweden-mesh.github.io/firmware/) picks the right one for you.
+All images are repeaters. From lou-22 each board has one image with every feature, each off until
+you switch it on. The [firmware page](https://sweden-mesh.github.io/firmware/) picks the right one.
 
-| flavour | built from | boards | for |
+| image | built from | boards | what you get |
 |---|---|---|---|
-| **Auto-reply** (`ar`) | stock MeshCore, `fork/core` | 93: ESP32, nRF52, RP2040, STM32 | a repeater that answers `test` on its county's test channel, no Wi-Fi needed |
-| **Remote control** (`rc`) | stock MeshCore, `fork/core` | 93 | signed commands over the mesh, from a companion radio or through an Observer relay; no Wi-Fi needed (from lou-20) |
-| **Both** (`arrc`) | stock MeshCore, `fork/core` | 92 | both of the above |
-| **Observer** (`arrc`) | the Observer, `fork/observer` | 33 ESP32 | auto-reply and remote control in one image, each off until a setting switches it on, plus reporting what it hears to MQTT and updating itself over Wi-Fi. Up to lou-20 there were also Observer `ar` and `rc` images: their nodes update to this one, and the feature they lacked starts off ([docs/ota.md](docs/ota.md)) |
+| **Observer** (`asarrc`) | the Observer, `fork/observer` | 33 ESP32 | Wi-Fi: reports what it hears to MQTT, takes remote control over MQTT and the mesh, updates itself over Wi-Fi; plus auto-reply and auto-scope |
+| **Without Wi-Fi** (`asarrc`) | stock MeshCore, `fork/core` | 89: ESP32, nRF52, RP2040, STM32 | auto-reply, remote control over the mesh and auto-scope; updated by cable or Bluetooth |
+| **Small boards** (`asar` or `asrc`) | stock MeshCore, `fork/core` | the 4 STM32WLE5 boards (RAK3x72, Tiny Relay, Wio-E5, Wio-E5 mini) | the full image does not fit: auto-scope with either auto-reply or remote control, without upkeep |
+
+Before lou-22 the Observer had one full image from lou-21 (`arrc`) and three before that (`ar`,
+`rc`, `arrc`); the boards without Wi-Fi had `ar`, `rc` and `arrc`. An Observer node on any of
+them updates to the full image by itself; [docs/fork.md](docs/fork.md) has the details.
 
 What the features do:
 
@@ -57,7 +60,10 @@ What the features do:
 - **Signed OTA** ([docs/ota.md](docs/ota.md)): every Observer image. `ota update` fetches the
   latest release over Wi-Fi and installs it only if the signature checks out. The stock
   flavours have none.
-- **Auto-scope** (`as`): reserved, not built yet.
+- **Auto-scope** (`as`, from lou-22; [docs/auto-scope-guide.md](docs/auto-scope-guide.md)): the repeater
+  declares the region companions should use (`region client-default <name>`), answers their
+  requests and sends a short beacon every 10 minutes (`region beacon <minutes>`), so a companion
+  with auto-scope learns its region, also on the move. Off until a region is declared.
 
 Not here: with no features, use [MeshCore's own flasher](https://meshcore.io/flasher); for the
 Observer alone, [agessaman's Observer firmware](https://observer.gessaman.com/).
