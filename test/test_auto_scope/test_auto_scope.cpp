@@ -513,6 +513,24 @@ TEST(AutoScopeMismatch, NoOwnDeclarationReportsEveryNeighbour) {
   EXPECT_STREQ("1 neighbour declares se", buf);
 }
 
+TEST(AutoScopeMismatch, AnOldReplyIsForgotten) {
+  AutoScopeTable t;
+  t.put(reply(1, "dk", 0x1111), 0, 1000);
+  t.put(reply(2, "dk", 0x1111), 0, 1000 + AUTOSCOPE_MISMATCH_SECS);
+  char buf[96];
+  AutoScope::formatMismatch(t, 0x05b3, buf, sizeof(buf), 1000 + AUTOSCOPE_MISMATCH_SECS, AUTOSCOPE_MISMATCH_SECS);
+  EXPECT_STREQ("2 neighbours declare dk", buf);   // both fresh at the edge
+  AutoScope::formatMismatch(t, 0x05b3, buf, sizeof(buf), 1001 + AUTOSCOPE_MISMATCH_SECS, AUTOSCOPE_MISMATCH_SECS);
+  EXPECT_STREQ("1 neighbour declares dk", buf);
+  EXPECT_EQ(0, AutoScope::formatMismatch(t, 0x05b3, buf, sizeof(buf), 1001 + 2 * AUTOSCOPE_MISMATCH_SECS, AUTOSCOPE_MISMATCH_SECS));
+
+  AutoScopeTable u;   // a fresh reply first, a stale one of the same domain after it
+  u.put(reply(1, "dk", 0x1111), 0, 5000);
+  u.put(reply(2, "dk", 0x1111), 0, 100);
+  AutoScope::formatMismatch(u, 0x05b3, buf, sizeof(buf), 5000, AUTOSCOPE_MISMATCH_SECS);
+  EXPECT_STREQ("1 neighbour declares dk", buf);
+}
+
 TEST(AutoScopeMismatch, StaysInsideTheBuffer) {
   AutoScopeTable t;
   t.put(reply(1, "abcdefghijklmnopqrstuvwxyz0123", 7), 0, 100);

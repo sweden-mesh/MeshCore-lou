@@ -150,7 +150,8 @@ bool Fork::handleAutoScopeCommand(char* command, char* reply) {
       }
       int len = strlen(reply);   // then any neighbours that declare otherwise
       if (len + 2 < AUTOSCOPE_REPLY_ROOM
-          && AutoScope::formatMismatch(_as_heard, advertFeat2(), &reply[len + 2], AUTOSCOPE_REPLY_ROOM - len - 2) > 0) {
+          && AutoScope::formatMismatch(_as_heard, advertFeat2(), &reply[len + 2], AUTOSCOPE_REPLY_ROOM - len - 2,
+                                    _mesh.getRTCClock()->getCurrentTime(), AUTOSCOPE_MISMATCH_SECS) > 0) {
         reply[len] = ';';
         reply[len + 1] = ' ';
       }

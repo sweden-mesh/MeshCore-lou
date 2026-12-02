@@ -126,7 +126,7 @@ is dropped.
    companion in earshot.
 8. **A repeater may ask too.** `region client-default <check>` sends one request (`<` and `>` are never part of a region name, so any region, `check` included, can be declared), at most one
    every 120 s, and the replies it overhears let `region client-default` report neighbours
-   that declare a different domain.
+   that declare a different domain, from the replies of the last hour.
 
 ### Cost
 

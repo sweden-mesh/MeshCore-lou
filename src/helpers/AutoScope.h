@@ -30,6 +30,7 @@
 #define AUTOSCOPE_BEACON_MIN_MINS    5
 #define AUTOSCOPE_BEACON_MAX_MINS    1440
 #define AUTOSCOPE_BEACON_SUPPRESS    2
+#define AUTOSCOPE_MISMATCH_SECS      3600UL   // the mismatch report forgets a neighbour's reply after this
 
 // the companion's learning (R6, R9). Times are seconds of a clock that counts from boot and is never
 // set, so an RTC the app changes cannot age or revive a reply.
@@ -134,7 +135,9 @@ public:
   // which neighbours declare something other than 'own_fp' (0: this node declares nothing), e.g.
   // "2 neighbours declare se-jkp, 1 neighbour declares dk". Writes a terminated string of at most
   // max_len - 1 chars, leaving out groups that do not fit; returns its length, 0 when all agree.
-  static int formatMismatch(const AutoScopeTable& heard, uint16_t own_fp, char dest[], int max_len);
+  // Only replies heard within 'max_age' seconds of 'now' count (0: no age limit).
+  static int formatMismatch(const AutoScopeTable& heard, uint16_t own_fp, char dest[], int max_len,
+                            uint32_t now = 0, uint32_t max_age = 0);
 
   // what a companion adopts as its default scope (design.md §4), from the replies heard within
   // 'max_age' seconds of 'now' (0: no age limit). One vote per repeater; the domain declared by the

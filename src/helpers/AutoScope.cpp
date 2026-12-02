@@ -217,18 +217,19 @@ bool AutoScope::beaconSuppressed(int heard_same) {
   return heard_same >= AUTOSCOPE_BEACON_SUPPRESS;
 }
 
-int AutoScope::formatMismatch(const AutoScopeTable& heard, uint16_t own_fp, char dest[], int max_len) {
+int AutoScope::formatMismatch(const AutoScopeTable& heard, uint16_t own_fp, char dest[], int max_len,
+                              uint32_t now, uint32_t max_age) {
   int len = 0;
   if (max_len > 0) dest[0] = 0;
   for (int i = 0; i < heard.count(); i++) {
     const AutoScopeHeard& e = heard.get(i);
-    if (e.fp == own_fp) continue;
-    bool seen = false;   // one group per fingerprint, at its first entry
-    for (int j = 0; j < i && !seen; j++) seen = heard.get(j).fp == e.fp;
+    if (e.fp == own_fp || !isFresh(e, now, max_age)) continue;
+    bool seen = false;   // one group per fingerprint, at its first fresh entry
+    for (int j = 0; j < i && !seen; j++) seen = heard.get(j).fp == e.fp && isFresh(heard.get(j), now, max_age);
     if (seen) continue;
     int n = 0;
     for (int j = i; j < heard.count(); j++) {
-      if (heard.get(j).fp == e.fp) n++;
+      if (heard.get(j).fp == e.fp && isFresh(heard.get(j), now, max_age)) n++;
     }
     char part[AUTOSCOPE_MAX_NAME + 32];
     int plen = snprintf(part, sizeof(part), "%s%d neighbour%s declare%s %s", len > 0 ? ", " : "",
