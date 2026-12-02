@@ -1,33 +1,33 @@
-Ebyte_EoRa-S3_repeater_observer_mqtt arrc flags='-DWITH_AUTO_REPLY=1 -DWITH_MQTT_COMMAND=1' version=<mcu>-v1.18.0-lou-14-arrc variant=Ebyte_EoRa-S3_repeater_observer_mqtt-arrc
-Heltec_E213_repeater_observer_mqtt arrc flags='-DWITH_AUTO_REPLY=1 -DWITH_MQTT_COMMAND=1' version=<mcu>-v1.18.0-lou-14-arrc variant=Heltec_E213_repeater_observer_mqtt-arrc
-Heltec_E290_repeater_observer_mqtt arrc flags='-DWITH_AUTO_REPLY=1 -DWITH_MQTT_COMMAND=1' version=<mcu>-v1.18.0-lou-14-arrc variant=Heltec_E290_repeater_observer_mqtt-arrc
-Heltec_T190_repeater_observer_mqtt arrc flags='-DWITH_AUTO_REPLY=1 -DWITH_MQTT_COMMAND=1' version=<mcu>-v1.18.0-lou-14-arrc variant=Heltec_T190_repeater_observer_mqtt-arrc
-Heltec_WSL3_repeater_observer_mqtt arrc flags='-DWITH_AUTO_REPLY=1 -DWITH_MQTT_COMMAND=1' version=<mcu>-v1.18.0-lou-14-arrc variant=Heltec_WSL3_repeater_observer_mqtt-arrc
-Heltec_Wireless_Paper_repeater_observer_mqtt arrc flags='-DWITH_AUTO_REPLY=1 -DWITH_MQTT_COMMAND=1' version=<mcu>-v1.18.0-lou-14-arrc variant=Heltec_Wireless_Paper_repeater_observer_mqtt-arrc
-Heltec_Wireless_Tracker_repeater_observer_mqtt arrc flags='-DWITH_AUTO_REPLY=1 -DWITH_MQTT_COMMAND=1' version=<mcu>-v1.18.0-lou-14-arrc variant=Heltec_Wireless_Tracker_repeater_observer_mqtt-arrc
-Heltec_v3_repeater_observer_mqtt arrc flags='-DWITH_AUTO_REPLY=1 -DWITH_MQTT_COMMAND=1' version=<mcu>-v1.18.0-lou-14-arrc variant=Heltec_v3_repeater_observer_mqtt-arrc
-LilyGo_T3S3_sx1262_repeater_observer_mqtt arrc flags='-DWITH_AUTO_REPLY=1 -DWITH_MQTT_COMMAND=1' version=<mcu>-v1.18.0-lou-14-arrc variant=LilyGo_T3S3_sx1262_repeater_observer_mqtt-arrc
-LilyGo_T3S3_sx1276_repeater_observer_mqtt arrc flags='-DWITH_AUTO_REPLY=1 -DWITH_MQTT_COMMAND=1' version=<mcu>-v1.18.0-lou-14-arrc variant=LilyGo_T3S3_sx1276_repeater_observer_mqtt-arrc
-LilyGo_TBeam_1W_repeater_observer_mqtt arrc flags='-DWITH_AUTO_REPLY=1 -DWITH_MQTT_COMMAND=1' version=<mcu>-v1.18.0-lou-14-arrc variant=LilyGo_TBeam_1W_repeater_observer_mqtt-arrc
-LilyGo_TETH_Elite_sx1262_repeater_observer_mqtt arrc flags='-DWITH_AUTO_REPLY=1 -DWITH_MQTT_COMMAND=1' version=<mcu>-v1.18.0-lou-14-arrc variant=LilyGo_TETH_Elite_sx1262_repeater_observer_mqtt-arrc
-RAK_3112_repeater_observer_mqtt arrc flags='-DWITH_AUTO_REPLY=1 -DWITH_MQTT_COMMAND=1' version=<mcu>-v1.18.0-lou-14-arrc variant=RAK_3112_repeater_observer_mqtt-arrc
-Station_G2_repeater_observer_mqtt arrc flags='-DWITH_AUTO_REPLY=1 -DWITH_MQTT_COMMAND=1' version=<mcu>-v1.18.0-lou-14-arrc variant=Station_G2_repeater_observer_mqtt-arrc
-Station_G3_ESP32_r2_repeater_observer_mqtt arrc flags='-DWITH_AUTO_REPLY=1 -DWITH_MQTT_COMMAND=1' version=<mcu>-v1.18.0-lou-14-arrc variant=Station_G3_ESP32_r2_repeater_observer_mqtt-arrc
-Station_G3_ESP32_repeater_observer_mqtt arrc flags='-DWITH_AUTO_REPLY=1 -DWITH_MQTT_COMMAND=1' version=<mcu>-v1.18.0-lou-14-arrc variant=Station_G3_ESP32_repeater_observer_mqtt-arrc
-T_Beam_S3_Supreme_SX1262_repeater_observer_mqtt arrc flags='-DWITH_AUTO_REPLY=1 -DWITH_MQTT_COMMAND=1' version=<mcu>-v1.18.0-lou-14-arrc variant=T_Beam_S3_Supreme_SX1262_repeater_observer_mqtt-arrc
-Tbeam_SX1262_repeater_observer_mqtt arrc flags='-DWITH_AUTO_REPLY=1 -DWITH_MQTT_COMMAND=1' version=<mcu>-v1.18.0-lou-14-arrc variant=Tbeam_SX1262_repeater_observer_mqtt-arrc
-Tbeam_SX1276_repeater_observer_mqtt arrc flags='-DWITH_AUTO_REPLY=1 -DWITH_MQTT_COMMAND=1' version=<mcu>-v1.18.0-lou-14-arrc variant=Tbeam_SX1276_repeater_observer_mqtt-arrc
-ThinkNode_M7_repeater_observer_mqtt arrc flags='-DWITH_AUTO_REPLY=1 -DWITH_MQTT_COMMAND=1' version=<mcu>-v1.18.0-lou-14-arrc variant=ThinkNode_M7_repeater_observer_mqtt-arrc
-Waveshare_S3_LR1121_repeater_observer_mqtt arrc flags='-DWITH_AUTO_REPLY=1 -DWITH_MQTT_COMMAND=1' version=<mcu>-v1.18.0-lou-14-arrc variant=Waveshare_S3_LR1121_repeater_observer_mqtt-arrc
-Xiao_S3_WIO_repeater_observer_mqtt arrc flags='-DWITH_AUTO_REPLY=1 -DWITH_MQTT_COMMAND=1 -UMQTT_DEBUG' version=<mcu>-v1.18.0-lou-14-arrc variant=Xiao_S3_WIO_repeater_observer_mqtt-arrc quiet
-Xiao_S3_repeater_observer_mqtt arrc flags='-DWITH_AUTO_REPLY=1 -DWITH_MQTT_COMMAND=1' version=<mcu>-v1.18.0-lou-14-arrc variant=Xiao_S3_repeater_observer_mqtt-arrc
-heltec_rc32_repeater_observer_mqtt arrc flags='-DWITH_AUTO_REPLY=1 -DWITH_MQTT_COMMAND=1' version=<mcu>-v1.18.0-lou-14-arrc variant=heltec_rc32_repeater_observer_mqtt-arrc
-heltec_rc32_without_display_repeater_observer_mqtt arrc flags='-DWITH_AUTO_REPLY=1 -DWITH_MQTT_COMMAND=1' version=<mcu>-v1.18.0-lou-14-arrc variant=heltec_rc32_without_display_repeater_observer_mqtt-arrc
-heltec_tracker_v1_1_repeater_observer_mqtt arrc flags='-DWITH_AUTO_REPLY=1 -DWITH_MQTT_COMMAND=1' version=<mcu>-v1.18.0-lou-14-arrc variant=heltec_tracker_v1_1_repeater_observer_mqtt-arrc
-heltec_tracker_v2_repeater_observer_mqtt arrc flags='-DWITH_AUTO_REPLY=1 -DWITH_MQTT_COMMAND=1' version=<mcu>-v1.18.0-lou-14-arrc variant=heltec_tracker_v2_repeater_observer_mqtt-arrc
-heltec_v4_expansionkit_repeater_observer_mqtt arrc flags='-DWITH_AUTO_REPLY=1 -DWITH_MQTT_COMMAND=1' version=<mcu>-v1.18.0-lou-14-arrc variant=heltec_v4_expansionkit_repeater_observer_mqtt-arrc
-heltec_v4_r8_repeater_observer_mqtt arrc flags='-DWITH_AUTO_REPLY=1 -DWITH_MQTT_COMMAND=1' version=<mcu>-v1.18.0-lou-14-arrc variant=heltec_v4_r8_repeater_observer_mqtt-arrc
-heltec_v4_r8_tft_portrait_repeater_observer_mqtt arrc flags='-DWITH_AUTO_REPLY=1 -DWITH_MQTT_COMMAND=1' version=<mcu>-v1.18.0-lou-14-arrc variant=heltec_v4_r8_tft_portrait_repeater_observer_mqtt-arrc
-heltec_v4_r8_tft_repeater_observer_mqtt arrc flags='-DWITH_AUTO_REPLY=1 -DWITH_MQTT_COMMAND=1' version=<mcu>-v1.18.0-lou-14-arrc variant=heltec_v4_r8_tft_repeater_observer_mqtt-arrc
-heltec_v4_repeater_observer_mqtt arrc flags='-DWITH_AUTO_REPLY=1 -DWITH_MQTT_COMMAND=1' version=<mcu>-v1.18.0-lou-14-arrc variant=heltec_v4_repeater_observer_mqtt-arrc
-meshnology_w12_repeater_observer_mqtt arrc flags='-DWITH_AUTO_REPLY=1 -DWITH_MQTT_COMMAND=1' version=<mcu>-v1.18.0-lou-14-arrc variant=meshnology_w12_repeater_observer_mqtt-arrc
+Ebyte_EoRa-S3_repeater_observer_mqtt asarrc flags='-DWITH_AUTO_SCOPE=1 -DWITH_AUTO_REPLY=1 -DWITH_MQTT_COMMAND=1' version=<mcu>-v1.18.0-lou-14-asarrc variant=Ebyte_EoRa-S3_repeater_observer_mqtt-asarrc
+Heltec_E213_repeater_observer_mqtt asarrc flags='-DWITH_AUTO_SCOPE=1 -DWITH_AUTO_REPLY=1 -DWITH_MQTT_COMMAND=1' version=<mcu>-v1.18.0-lou-14-asarrc variant=Heltec_E213_repeater_observer_mqtt-asarrc
+Heltec_E290_repeater_observer_mqtt asarrc flags='-DWITH_AUTO_SCOPE=1 -DWITH_AUTO_REPLY=1 -DWITH_MQTT_COMMAND=1' version=<mcu>-v1.18.0-lou-14-asarrc variant=Heltec_E290_repeater_observer_mqtt-asarrc
+Heltec_T190_repeater_observer_mqtt asarrc flags='-DWITH_AUTO_SCOPE=1 -DWITH_AUTO_REPLY=1 -DWITH_MQTT_COMMAND=1' version=<mcu>-v1.18.0-lou-14-asarrc variant=Heltec_T190_repeater_observer_mqtt-asarrc
+Heltec_WSL3_repeater_observer_mqtt asarrc flags='-DWITH_AUTO_SCOPE=1 -DWITH_AUTO_REPLY=1 -DWITH_MQTT_COMMAND=1' version=<mcu>-v1.18.0-lou-14-asarrc variant=Heltec_WSL3_repeater_observer_mqtt-asarrc
+Heltec_Wireless_Paper_repeater_observer_mqtt asarrc flags='-DWITH_AUTO_SCOPE=1 -DWITH_AUTO_REPLY=1 -DWITH_MQTT_COMMAND=1' version=<mcu>-v1.18.0-lou-14-asarrc variant=Heltec_Wireless_Paper_repeater_observer_mqtt-asarrc
+Heltec_Wireless_Tracker_repeater_observer_mqtt asarrc flags='-DWITH_AUTO_SCOPE=1 -DWITH_AUTO_REPLY=1 -DWITH_MQTT_COMMAND=1' version=<mcu>-v1.18.0-lou-14-asarrc variant=Heltec_Wireless_Tracker_repeater_observer_mqtt-asarrc
+Heltec_v3_repeater_observer_mqtt asarrc flags='-DWITH_AUTO_SCOPE=1 -DWITH_AUTO_REPLY=1 -DWITH_MQTT_COMMAND=1' version=<mcu>-v1.18.0-lou-14-asarrc variant=Heltec_v3_repeater_observer_mqtt-asarrc
+LilyGo_T3S3_sx1262_repeater_observer_mqtt asarrc flags='-DWITH_AUTO_SCOPE=1 -DWITH_AUTO_REPLY=1 -DWITH_MQTT_COMMAND=1' version=<mcu>-v1.18.0-lou-14-asarrc variant=LilyGo_T3S3_sx1262_repeater_observer_mqtt-asarrc
+LilyGo_T3S3_sx1276_repeater_observer_mqtt asarrc flags='-DWITH_AUTO_SCOPE=1 -DWITH_AUTO_REPLY=1 -DWITH_MQTT_COMMAND=1' version=<mcu>-v1.18.0-lou-14-asarrc variant=LilyGo_T3S3_sx1276_repeater_observer_mqtt-asarrc
+LilyGo_TBeam_1W_repeater_observer_mqtt asarrc flags='-DWITH_AUTO_SCOPE=1 -DWITH_AUTO_REPLY=1 -DWITH_MQTT_COMMAND=1' version=<mcu>-v1.18.0-lou-14-asarrc variant=LilyGo_TBeam_1W_repeater_observer_mqtt-asarrc
+LilyGo_TETH_Elite_sx1262_repeater_observer_mqtt asarrc flags='-DWITH_AUTO_SCOPE=1 -DWITH_AUTO_REPLY=1 -DWITH_MQTT_COMMAND=1' version=<mcu>-v1.18.0-lou-14-asarrc variant=LilyGo_TETH_Elite_sx1262_repeater_observer_mqtt-asarrc
+RAK_3112_repeater_observer_mqtt asarrc flags='-DWITH_AUTO_SCOPE=1 -DWITH_AUTO_REPLY=1 -DWITH_MQTT_COMMAND=1' version=<mcu>-v1.18.0-lou-14-asarrc variant=RAK_3112_repeater_observer_mqtt-asarrc
+Station_G2_repeater_observer_mqtt asarrc flags='-DWITH_AUTO_SCOPE=1 -DWITH_AUTO_REPLY=1 -DWITH_MQTT_COMMAND=1' version=<mcu>-v1.18.0-lou-14-asarrc variant=Station_G2_repeater_observer_mqtt-asarrc
+Station_G3_ESP32_r2_repeater_observer_mqtt asarrc flags='-DWITH_AUTO_SCOPE=1 -DWITH_AUTO_REPLY=1 -DWITH_MQTT_COMMAND=1' version=<mcu>-v1.18.0-lou-14-asarrc variant=Station_G3_ESP32_r2_repeater_observer_mqtt-asarrc
+Station_G3_ESP32_repeater_observer_mqtt asarrc flags='-DWITH_AUTO_SCOPE=1 -DWITH_AUTO_REPLY=1 -DWITH_MQTT_COMMAND=1' version=<mcu>-v1.18.0-lou-14-asarrc variant=Station_G3_ESP32_repeater_observer_mqtt-asarrc
+T_Beam_S3_Supreme_SX1262_repeater_observer_mqtt asarrc flags='-DWITH_AUTO_SCOPE=1 -DWITH_AUTO_REPLY=1 -DWITH_MQTT_COMMAND=1' version=<mcu>-v1.18.0-lou-14-asarrc variant=T_Beam_S3_Supreme_SX1262_repeater_observer_mqtt-asarrc
+Tbeam_SX1262_repeater_observer_mqtt asarrc flags='-DWITH_AUTO_SCOPE=1 -DWITH_AUTO_REPLY=1 -DWITH_MQTT_COMMAND=1' version=<mcu>-v1.18.0-lou-14-asarrc variant=Tbeam_SX1262_repeater_observer_mqtt-asarrc
+Tbeam_SX1276_repeater_observer_mqtt asarrc flags='-DWITH_AUTO_SCOPE=1 -DWITH_AUTO_REPLY=1 -DWITH_MQTT_COMMAND=1' version=<mcu>-v1.18.0-lou-14-asarrc variant=Tbeam_SX1276_repeater_observer_mqtt-asarrc
+ThinkNode_M7_repeater_observer_mqtt asarrc flags='-DWITH_AUTO_SCOPE=1 -DWITH_AUTO_REPLY=1 -DWITH_MQTT_COMMAND=1' version=<mcu>-v1.18.0-lou-14-asarrc variant=ThinkNode_M7_repeater_observer_mqtt-asarrc
+Waveshare_S3_LR1121_repeater_observer_mqtt asarrc flags='-DWITH_AUTO_SCOPE=1 -DWITH_AUTO_REPLY=1 -DWITH_MQTT_COMMAND=1' version=<mcu>-v1.18.0-lou-14-asarrc variant=Waveshare_S3_LR1121_repeater_observer_mqtt-asarrc
+Xiao_S3_WIO_repeater_observer_mqtt asarrc flags='-DWITH_AUTO_SCOPE=1 -DWITH_AUTO_REPLY=1 -DWITH_MQTT_COMMAND=1 -UMQTT_DEBUG' version=<mcu>-v1.18.0-lou-14-asarrc variant=Xiao_S3_WIO_repeater_observer_mqtt-asarrc quiet
+Xiao_S3_repeater_observer_mqtt asarrc flags='-DWITH_AUTO_SCOPE=1 -DWITH_AUTO_REPLY=1 -DWITH_MQTT_COMMAND=1' version=<mcu>-v1.18.0-lou-14-asarrc variant=Xiao_S3_repeater_observer_mqtt-asarrc
+heltec_rc32_repeater_observer_mqtt asarrc flags='-DWITH_AUTO_SCOPE=1 -DWITH_AUTO_REPLY=1 -DWITH_MQTT_COMMAND=1' version=<mcu>-v1.18.0-lou-14-asarrc variant=heltec_rc32_repeater_observer_mqtt-asarrc
+heltec_rc32_without_display_repeater_observer_mqtt asarrc flags='-DWITH_AUTO_SCOPE=1 -DWITH_AUTO_REPLY=1 -DWITH_MQTT_COMMAND=1' version=<mcu>-v1.18.0-lou-14-asarrc variant=heltec_rc32_without_display_repeater_observer_mqtt-asarrc
+heltec_tracker_v1_1_repeater_observer_mqtt asarrc flags='-DWITH_AUTO_SCOPE=1 -DWITH_AUTO_REPLY=1 -DWITH_MQTT_COMMAND=1' version=<mcu>-v1.18.0-lou-14-asarrc variant=heltec_tracker_v1_1_repeater_observer_mqtt-asarrc
+heltec_tracker_v2_repeater_observer_mqtt asarrc flags='-DWITH_AUTO_SCOPE=1 -DWITH_AUTO_REPLY=1 -DWITH_MQTT_COMMAND=1' version=<mcu>-v1.18.0-lou-14-asarrc variant=heltec_tracker_v2_repeater_observer_mqtt-asarrc
+heltec_v4_expansionkit_repeater_observer_mqtt asarrc flags='-DWITH_AUTO_SCOPE=1 -DWITH_AUTO_REPLY=1 -DWITH_MQTT_COMMAND=1' version=<mcu>-v1.18.0-lou-14-asarrc variant=heltec_v4_expansionkit_repeater_observer_mqtt-asarrc
+heltec_v4_r8_repeater_observer_mqtt asarrc flags='-DWITH_AUTO_SCOPE=1 -DWITH_AUTO_REPLY=1 -DWITH_MQTT_COMMAND=1' version=<mcu>-v1.18.0-lou-14-asarrc variant=heltec_v4_r8_repeater_observer_mqtt-asarrc
+heltec_v4_r8_tft_portrait_repeater_observer_mqtt asarrc flags='-DWITH_AUTO_SCOPE=1 -DWITH_AUTO_REPLY=1 -DWITH_MQTT_COMMAND=1' version=<mcu>-v1.18.0-lou-14-asarrc variant=heltec_v4_r8_tft_portrait_repeater_observer_mqtt-asarrc
+heltec_v4_r8_tft_repeater_observer_mqtt asarrc flags='-DWITH_AUTO_SCOPE=1 -DWITH_AUTO_REPLY=1 -DWITH_MQTT_COMMAND=1' version=<mcu>-v1.18.0-lou-14-asarrc variant=heltec_v4_r8_tft_repeater_observer_mqtt-asarrc
+heltec_v4_repeater_observer_mqtt asarrc flags='-DWITH_AUTO_SCOPE=1 -DWITH_AUTO_REPLY=1 -DWITH_MQTT_COMMAND=1' version=<mcu>-v1.18.0-lou-14-asarrc variant=heltec_v4_repeater_observer_mqtt-asarrc
+meshnology_w12_repeater_observer_mqtt asarrc flags='-DWITH_AUTO_SCOPE=1 -DWITH_AUTO_REPLY=1 -DWITH_MQTT_COMMAND=1' version=<mcu>-v1.18.0-lou-14-asarrc variant=meshnology_w12_repeater_observer_mqtt-asarrc
