@@ -1,37 +1,47 @@
 # The fork's features and how they combine
 
-This fork adds three features to the Observer repeater. Each is chosen when an image is
-built, and any combination of them builds from the same tree. From lou-21 an Observer board
-is released as one image, the full one (`arrc`); boards without Wi-Fi keep three:
+This fork adds three features to MeshCore's repeater. Each is chosen when an image is built, and
+any combination of them builds from the same tree. From lou-22 every board is released as one
+image with all three, `asarrc`, where it fits (operator 2026-12-02); in it each feature is off
+until a setting switches it on.
 
 | code | switch | feature | docs |
 |---|---|---|---|
-| `as` | `WITH_AUTO_SCOPE` | auto-scope (reserved: no code yet, the switch stops the build) | |
+| `as` | `WITH_AUTO_SCOPE` | auto-scope: the repeater declares the region its companions should use, answers their requests and beacons it (lou-22) | [auto-scope-guide.md](auto-scope-guide.md), [auto_scope.md](auto_scope.md) |
 | `ar` | `WITH_AUTO_REPLY` | auto-reply: the regional test channel, private tests, `trigger test` | [autoreply.md](autoreply.md) |
 | `rc` | `WITH_MQTT_COMMAND` | remote command: signed commands and results over MQTT and the mesh; without the Observer bridge over the mesh only | [mqtt-control.md](mqtt-control.md) |
 
-| base | `ar` | `rc` | `arrc` | with `as` (reserved) |
+What each release builds:
+
+| base | boards | lou-20 | lou-21 | lou-22 |
 |---|---|---|---|---|
-| Observer (`fork/observer`), 33 repeater boards | up to lou-20 | up to lou-20 | built | `as`, `asar`, `asrc`, `asarrc`: not yet |
-| core MeshCore (`fork/core`), 93 boards (`scripts/boards-core.txt`) | built | built, mesh only | built, mesh only | `as`, `asar`: not yet |
+| Observer (`fork/observer`) | 33 ESP32 repeater boards | `ar`, `rc`, `arrc` | `arrc` | `asarrc` |
+| core MeshCore (`fork/core`) | 89 boards (`scripts/boards-core.txt`) | `ar`, `rc`, `arrc` | `ar`, `rc`, `arrc` | `asarrc` |
+| core MeshCore | the 4 STM32WLE5 boards: RAK3x72, Tiny Relay, Wio-E5, Wio-E5 mini | `ar`, `rc`, `arrc` (not the Wio-E5 mini) | the same | `asar` and `asrc` |
 
-The Wio-E5 mini has no `arrc` image: it does not fit the board's flash (`ar` and `rc` do), so
-`fork/core` builds 92 `arrc` images.
+The STM32WLE5 boards have 229 376 bytes of flash. `asarrc` is 15-23 KB over even with every
+optional part left out; `asar` and `asrc` fit (93.5-98.1 % of flash) when built without the
+reporting ladder, upkeep, the owner's mesh clock, the retransmit rules and the forwarding filter
+(`scripts/build-matrix.sh`, the `SMALL` boards).
 
-An Observer node on `ar` or `rc` reaches the `arrc` image by its ordinary update, through an
-alias manifest, and the feature it lacked starts switched off ([ota.md](ota.md), owner's
-ruling 2026-11-25). In the full image each feature is off until a setting switches it on.
+An Observer node on an older image reaches the full image by its ordinary update, through an alias
+manifest: a node on `ar` or `rc` (up to lou-20) or `arrc` (lou-21) asks for its own combination
+and is given `asarrc`, and the feature it lacked starts switched off ([ota.md](ota.md), owner's
+ruling 2026-11-25). A node without Wi-Fi is updated by cable or Bluetooth and simply takes the new
+file.
 
 Every Observer image also carries signed pull OTA; a core image has none. Room-server and
-companion images are not built (TODO 22a rulings 14, 23).
+companion images are not built (TODO 22a rulings 14, 23); a companion that learns its region from
+auto-scope is a test build today ([auto-scope-guide.md](auto-scope-guide.md)).
 
 A core image also carries RX power saving, from IoTThinks' PowerSaving 18: the radio sleeps
 between short listening windows, off until `set radio.rxps` switches it on (on `fork/core`,
 `docs/rx-power-saving.md`). An Observer image does not: its Wi-Fi draws far more than the radio.
 
-Every image of this fork carries upkeep from lou-21 ([upkeep.md](upkeep.md)): a battery cut-off
-for forwarding, on by default; a radio watchdog in the images without Wi-Fi; a random spread on
-the node's own flood advert; and a per-sender advert limit, off by default.
+Every image of this fork carries upkeep from lou-21 ([upkeep.md](upkeep.md)), except the small
+STM32WLE5 images: a battery cut-off for forwarding, on by default; a radio watchdog in the images
+without Wi-Fi; a random spread on the node's own flood advert; and a per-sender advert limit, off
+by default.
 
 An image says which combination it is in its version, which `ver` reports and every status
 publish carries: `<mcu>-v1.18.0-lou-<nn>-<features>-<hash>`, for example
@@ -40,8 +50,8 @@ publish carries: `<mcu>-v1.18.0-lou-<nn>-<features>-<hash>`, for example
 either). The revision
 `lou-<nn>` continues the `ar-<nn>` counter of the releases before the split.
 
-A combination is named by its codes run together in that fixed order: `ar`, `rc`, `arrc`,
-and later `as`, `asar`, `asrc`, `asarrc`. `rc` without the Observer's MQTT bridge is mesh
+A combination is named by its codes run together in that fixed order: `as`, `ar`, `rc`, `asar`,
+`asrc`, `arrc`, `asarrc`. `rc` without the Observer's MQTT bridge is mesh
 only: signed commands over the mesh road and nothing else (`FORK_UPLINK`,
 [mqtt-control.md](mqtt-control.md), "Mesh only").
 
