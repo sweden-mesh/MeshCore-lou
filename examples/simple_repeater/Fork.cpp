@@ -20,6 +20,9 @@ void Fork::begin(FILESYSTEM* fs) {
 #ifdef FORK_LADDER
   loadObservers();
 #endif
+#ifdef WITH_AUTO_SCOPE
+  autoScopeBegin();
+#endif
 #ifdef WITH_MQTT_BRIDGE
   // Before the slot is mended: a plane switched off here is one the mending leaves alone.
   settleArrival();
@@ -69,6 +72,9 @@ void Fork::loop() {
 #endif
 #ifndef NO_FORK_UPKEEP
   loopUpkeep();
+#endif
+#ifdef WITH_AUTO_SCOPE
+  autoScopeLoop();
 #endif
 }
 
@@ -120,6 +126,9 @@ bool Fork::handleCommand(uint32_t sender_timestamp, char* command, char* reply, 
 #endif
 #ifdef FORK_FILTER
   if (handleFilterCommand(command, reply)) return true;
+#endif
+#ifdef WITH_AUTO_SCOPE
+  if (handleAutoScopeCommand(command, reply)) return true;
 #endif
 #ifdef WITH_MQTT_COMMAND
   if (handleMqttCommand(sender_timestamp, mesh_admin, command, reply)) return true;

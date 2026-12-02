@@ -1,6 +1,7 @@
 #pragma once
 
 #include <cstdint>
+#include <cstdio>
 #include <cmath>
 // The real Arduino.h pulls in stdlib.h, so device code reaches atoi/atol/atof/strtoul
 // without including it. Mirror that here or those sources fail only on the native build.
