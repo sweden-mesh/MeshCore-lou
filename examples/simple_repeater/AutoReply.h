@@ -57,7 +57,8 @@ struct AutoReplyLane {
  * reply floods -- and its key is the first 16 bytes of sha256 of that name, so there is
  * no PSK to configure or share, and any client that adds a channel of the same name can
  * use it. While 'autoreply.legacy' is on (the default) the node also answers on
- * '#test-<iata>', the channel releases before ar-12 derived from 'set mqtt.iata', and while
+ * '#test-<iata>', the channel releases before ar-12 derived from 'set mqtt.iata' (and, while
+ * 'autoreply.hint' is on, names the region's channel in a reply there, once a day per sender), and while
  * 'autoreply.national' is not off on '#test-<national>', the country the region table puts
  * the region in (AutoReplyLogic.h), whose replies flood the whole national region. Each
  * request is answered on the channel it came in on. Switched on with
@@ -76,6 +77,7 @@ class AutoReply {
   FILESYSTEM* _fs;
   bool _enabled;
   bool _legacy;                 // also answer on '#test-<iata>'
+  bool _hint;                   // ... and name the region's channel in those replies
   uint8_t _hops;                // max hop count of a request we will answer
   bool _direct_flood;           // flood the answer to a request that arrived direct
   uint16_t _window_start;       // seconds after the request that the window opens
@@ -102,6 +104,9 @@ class AutoReply {
   SlidingBudget _private_limiter;
   AutoReplySender _private_senders[AUTOREPLY_MAX_SENDERS];
   uint8_t _next_private;
+  // Who was told of the region's channel in the last AUTOREPLY_HINT_SECS, by monotonic clock.
+  AutoReplySender _hint_told[AUTOREPLY_HINT_SENDERS];
+  uint8_t _next_hint;
 
   void refreshChannels(const char* iata, const char* default_scope);
   const char* regionSource() const { return _from_home ? "region home" : "region default"; }

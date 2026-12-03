@@ -30,7 +30,7 @@ AutoReply::AutoReply()
   : _fs(NULL), _enabled(false), _hops(8), _direct_flood(true),
     _window_start(AUTOREPLY_WINDOW_START_DEF), _window_end(AUTOREPLY_WINDOW_END_DEF),
     _slots(AUTOREPLY_SLOTS_DEF), _mode(AUTOREPLY_MODE_FLOOD), _private(AUTOREPLY_PRIVATE_DEF),
-    _slot(AUTOREPLY_SLOT_UNASSIGNED), _legacy(AUTOREPLY_LEGACY_DEF),
+    _slot(AUTOREPLY_SLOT_UNASSIGNED), _legacy(AUTOREPLY_LEGACY_DEF), _hint(AUTOREPLY_HINT_DEF),
     _national(AUTOREPLY_NATIONAL_DEF), _national_source(AUTOREPLY_NATIONAL_NONE), _regions(NULL),
     _private_limiter(AUTOREPLY_MAX_REPLIES, AUTOREPLY_WINDOW_SECS)
 {
@@ -41,6 +41,8 @@ AutoReply::AutoReply()
   _from_home = false;
   memset(_private_senders, 0, sizeof(_private_senders));
   _next_private = 0;
+  memset(_hint_told, 0, sizeof(_hint_told));
+  _next_hint = 0;
 }
 
 bool AutoReply::privateAllowed(const uint8_t* pubkey, const char* id, size_t id_len,
@@ -174,6 +176,7 @@ void AutoReply::toStored(AutoReplyStoredConfig* c) const {
   c->legacy = _legacy;
   c->national = _national;
   memcpy(c->national_name, _national_name, sizeof(c->national_name));
+  c->hint = _hint;
 }
 
 void AutoReply::fromStored(const AutoReplyStoredConfig& c) {
@@ -192,6 +195,7 @@ void AutoReply::fromStored(const AutoReplyStoredConfig& c) {
   _national = c.national;
   memcpy(_national_name, c.national_name, sizeof(_national_name));
   _national_name[sizeof(_national_name) - 1] = 0;
+  _hint = c.hint;
 }
 
 int AutoReply::searchChannelsByHash(const char* iata, const char* default_scope,
@@ -253,6 +257,21 @@ bool AutoReply::handleCommand(const char* iata, RegionMap& regions, const char* 
 
   if (strcmp(command, "get autoreply.legacy") == 0) {
     sprintf(reply, "> %s", autoReplyLegacyState(_legacy, iata != NULL));
+    return true;
+  }
+
+  if (memcmp(command, "set autoreply.hint ", 19) == 0) {
+    if (!forkParseOnOff(&command[19], &_hint)) {
+      strcpy(reply, "Err - use: set autoreply.hint on|off");
+      return true;
+    }
+    save();
+    sprintf(reply, "OK - %s", autoReplyHintState(_hint, _lanes[1].ready(), _lanes[0].ready()));
+    return true;
+  }
+
+  if (strcmp(command, "get autoreply.hint") == 0) {
+    sprintf(reply, "> %s", autoReplyHintState(_hint, _lanes[1].ready(), _lanes[0].ready()));
     return true;
   }
 
@@ -471,6 +490,9 @@ bool AutoReply::handleCommand(const char* iata, RegionMap& regions, const char* 
   }
 
   if (strcmp(command, "get autoreply") == 0) {
+    // The hint is on by default and the line has no room to spare, so only "no hint" is
+    // said, when it is off on a node that has the legacy channel; `get autoreply.hint` says
+    // the rest.
     // The scope, legacy and the channels on one line, so a site check sees them all. The
     // scope is the region only when the table has it; otherwise replies take the
     // request's, and the line says so. Where the region came from is in the channels, last:
@@ -489,10 +511,11 @@ bool AutoReply::handleCommand(const char* iata, RegionMap& regions, const char* 
       sprintf(scope, "request (%s not in table)", region());
     }
     snprintf(reply, 160, "> %s, mode %s, private %s, direct %s, %d hops, scope %s, "
-                         "legacy %s: %s",
+                         "legacy %s%s: %s",
              _enabled ? "on" : "off", autoReplyModeName(_mode), _private ? "on" : "off",
              _direct_flood ? "flood" : "0-hop", _hops, scope,
-             autoReplyLegacyState(_legacy, iata != NULL), where);
+             autoReplyLegacyState(_legacy, iata != NULL),
+             _lanes[1].ready() && !_hint ? ", no hint" : "", where);
     return true;
   }
 
@@ -565,6 +588,15 @@ int AutoReply::buildReply(const mesh::Packet* req, const mesh::GroupChannel& cha
 
   int reply_len = buildReport(req, node_name, rssi, timestamp, request.sender,
                               request.sender_len, request.id, request.id_len, dest);
+
+  // On the legacy channel the same reply names the region's channel, once a day per
+  // sender (by name alone: a fresh id is not a fresh person), by the monotonic clock.
+  if (autoReplyAddHint((char *) &dest[5], AUTOREPLY_MAX_TEXT, _hint, lane == &_lanes[1],
+                       _lanes[0].name, _hint_told, AUTOREPLY_HINT_SENDERS, _next_hint,
+                       autoReplySenderId(request.sender, request.sender_len),
+                       (uint32_t)(millis() / 1000))) {
+    reply_len = 5 + strlen((const char *) &dest[5]);
+  }
 
   // A private mode was resolved only if the request carried a key, so the decode
   // cannot fail on length; the key's characters were checked when it was parsed.

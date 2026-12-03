@@ -2015,7 +2015,7 @@ TEST(AutoReplyConfig, LegacyOffRoundTrips) {
   in.legacy = false;
   uint8_t buf[AUTOREPLY_CONFIG_MAX_BYTES];
   size_t n = autoReplyConfigEncode(&in, buf, sizeof(buf));
-  EXPECT_EQ(buf[0], 9);
+  EXPECT_EQ(buf[0], AUTOREPLY_CONFIG_VERSION);
   EXPECT_FALSE(decodeFrom(std::vector<uint8_t>(buf, buf + n)).legacy);
 }
 
@@ -2333,8 +2333,8 @@ TEST(AutoReplyConfig, V9KeepsTheNationalSetting) {
   in.legacy = false;
   uint8_t buf[AUTOREPLY_CONFIG_MAX_BYTES];
   size_t n = autoReplyConfigEncode(&in, buf, sizeof(buf));
-  EXPECT_EQ(79u, n);
-  EXPECT_EQ(9, buf[0]);
+  EXPECT_EQ(80u, n);
+  EXPECT_EQ(10, buf[0]);
   AutoReplyStoredConfig out = decodeFrom(std::vector<uint8_t>(buf, buf + n));
   EXPECT_EQ(AUTOREPLY_NATIONAL_NAMED, out.national);
   EXPECT_STREQ("dk", out.national_name);
@@ -2372,9 +2372,248 @@ TEST(AutoReplyConfig, ADamagedNationalSettingTakesTheDefault) {
   AutoReplyStoredConfig in; autoReplyConfigDefaults(&in);
   uint8_t buf[AUTOREPLY_CONFIG_MAX_BYTES];
   size_t n = autoReplyConfigEncode(&in, buf, sizeof(buf));
-  buf[n - 1 - (AUTOREPLY_MAX_REGION + 1)] = 0xEE;   // not a setting
+  buf[n - 2 - (AUTOREPLY_MAX_REGION + 1)] = 0xEE;   // not a setting (the hint byte is last)
   EXPECT_EQ(AUTOREPLY_NATIONAL_AUTO, decodeFrom(std::vector<uint8_t>(buf, buf + n)).national);
   in.national = AUTOREPLY_NATIONAL_NAMED;           // named, but no name
   n = autoReplyConfigEncode(&in, buf, sizeof(buf));
   EXPECT_EQ(AUTOREPLY_NATIONAL_AUTO, decodeFrom(std::vector<uint8_t>(buf, buf + n)).national);
+}
+
+// ---- the legacy channel's hint (lou-22, L22-4) ------------------------------
+//
+// A reply on '#test-<iata>' also names the region's channel: in the same reply, once a
+// day per sender, only when there is a channel to name, and whole or not at all.
+
+static const size_t HINT_TEXT = 112;   // AUTOREPLY_MAX_TEXT
+
+struct HintRing {
+  AutoReplySender told[AUTOREPLY_HINT_SENDERS];
+  uint8_t next = 0;
+  HintRing() { memset(told, 0, sizeof(told)); }
+  bool add(char* text, const char* channel, uint32_t sender, uint32_t now, bool hint = true,
+           bool legacy_lane = true, size_t size = HINT_TEXT) {
+    return autoReplyAddHint(text, size, hint, legacy_lane, channel, told,
+                            AUTOREPLY_HINT_SENDERS, next, sender, now);
+  }
+};
+
+static const char* const PLAIN_REPLY = "SE-JKG-Rep: [LouHome] SNR 1.0 RSSI -100 2h AA,BB";
+
+TEST(LegacyHint, TheReplyOnTheLegacyChannelNamesTheRegionsChannel) {
+  HintRing ring;
+  char text[HINT_TEXT];
+  copyText(text, sizeof(text), PLAIN_REPLY);
+  EXPECT_TRUE(ring.add(text, "#test-se-jkp", autoReplySenderId("LouHome", 7), 1000));
+  EXPECT_STREQ("SE-JKG-Rep: [LouHome] SNR 1.0 RSSI -100 2h AA,BB - use #test-se-jkp", text);
+}
+
+TEST(LegacyHint, OnByDefault) {
+  AutoReplyStoredConfig c;
+  autoReplyConfigDefaults(&c);
+  EXPECT_TRUE(c.hint);
+  EXPECT_TRUE(c.legacy);          // lou-22 keeps answering on the legacy channel
+}
+
+TEST(LegacyHint, OnlyOnTheLegacyLaneAndOnlyWhenSwitchedOn) {
+  HintRing ring;
+  char text[HINT_TEXT];
+  copyText(text, sizeof(text), PLAIN_REPLY);
+  // the region's or the national lane: nothing to move away from
+  EXPECT_FALSE(ring.add(text, "#test-se-jkp", 1, 1000, true, false));
+  EXPECT_STREQ(PLAIN_REPLY, text);
+  // switched off
+  EXPECT_FALSE(ring.add(text, "#test-se-jkp", 1, 1000, false, true));
+  EXPECT_STREQ(PLAIN_REPLY, text);
+  // neither refusal spent the sender's day
+  EXPECT_TRUE(ring.add(text, "#test-se-jkp", 1, 1000));
+}
+
+TEST(LegacyHint, ANodeWithNoRegionChannelSaysNothing) {
+  HintRing ring;
+  char text[HINT_TEXT];
+  copyText(text, sizeof(text), PLAIN_REPLY);
+  EXPECT_FALSE(ring.add(text, "", 1, 1000));
+  EXPECT_FALSE(ring.add(text, NULL, 1, 1000));
+  EXPECT_STREQ(PLAIN_REPLY, text);
+  EXPECT_FALSE(autoReplyHintWanted(true, true, ""));
+  EXPECT_TRUE(autoReplyHintWanted(true, true, "#test-se-jkp"));
+}
+
+TEST(LegacyHint, OneSenderIsToldOnceInTwentyFourHours) {
+  HintRing ring;
+  const uint32_t louie = autoReplySenderId("Louie", 5);
+  char text[HINT_TEXT];
+  copyText(text, sizeof(text), PLAIN_REPLY);
+  EXPECT_TRUE(ring.add(text, "#test-se-jkp", louie, 5000));
+  // later replies the same day are the plain reply
+  copyText(text, sizeof(text), PLAIN_REPLY);
+  EXPECT_FALSE(ring.add(text, "#test-se-jkp", louie, 5000 + 300));
+  EXPECT_STREQ(PLAIN_REPLY, text);
+  EXPECT_FALSE(ring.add(text, "#test-se-jkp", louie, 5000 + AUTOREPLY_HINT_SECS - 1));
+  EXPECT_STREQ(PLAIN_REPLY, text);
+  // and exactly a day later they are told again
+  EXPECT_TRUE(ring.add(text, "#test-se-jkp", louie, 5000 + AUTOREPLY_HINT_SECS));
+  EXPECT_EQ(86400u, (uint32_t)AUTOREPLY_HINT_SECS);
+}
+
+TEST(LegacyHint, AnotherSenderIsToldTheSameDay) {
+  HintRing ring;
+  char text[HINT_TEXT];
+  copyText(text, sizeof(text), PLAIN_REPLY);
+  EXPECT_TRUE(ring.add(text, "#test-se-jkp", autoReplySenderId("Louie", 5), 5000));
+  copyText(text, sizeof(text), PLAIN_REPLY);
+  EXPECT_TRUE(ring.add(text, "#test-se-jkp", autoReplySenderId("Kent", 4), 5001));
+  // the name is the sender, whatever its case: 'louie' was told already
+  copyText(text, sizeof(text), PLAIN_REPLY);
+  EXPECT_FALSE(ring.add(text, "#test-se-jkp", autoReplySenderId("louie", 5), 5002));
+}
+
+TEST(LegacyHint, AFreshCorrelationIdIsNotAFreshSender) {
+  // The reply cooldown keys on the id too; the hint must not, or a probe cycling ids
+  // would carry the hint every time. The wiring passes autoReplySenderId alone.
+  const uint32_t sender = autoReplySenderId("Louie", 5);
+  EXPECT_NE(sender, autoReplyRequestId(sender, "a1b2c3d4", 8));
+  HintRing ring;
+  char text[HINT_TEXT];
+  copyText(text, sizeof(text), PLAIN_REPLY);
+  EXPECT_TRUE(ring.add(text, "#test-se-jkp", sender, 100));
+  copyText(text, sizeof(text), PLAIN_REPLY);
+  EXPECT_FALSE(ring.add(text, "#test-se-jkp", sender, 400));
+}
+
+TEST(LegacyHint, TheHintGoesInWholeOrNotAtAll) {
+  HintRing ring;
+  // " - use #test-se-jkp" is 19 characters: a reply that leaves 18 gets none of it
+  std::string reply(HINT_TEXT - 1 - 18, 'x');
+  char text[HINT_TEXT + 32];              // room behind the limit, so an overrun fails a check
+  copyText(text, sizeof(text), reply.c_str());
+  EXPECT_FALSE(ring.add(text, "#test-se-jkp", 7, 1000));
+  EXPECT_EQ(reply, std::string(text));
+  // and a reply too long to carry it did not spend the sender's day
+  reply.pop_back();                                   // now exactly 19 are free
+  copyText(text, sizeof(text), reply.c_str());
+  EXPECT_TRUE(ring.add(text, "#test-se-jkp", 7, 1001));
+  EXPECT_EQ(HINT_TEXT - 1, strlen(text));             // the buffer's last character, no overrun
+  EXPECT_EQ(reply + " - use #test-se-jkp", std::string(text));
+}
+
+TEST(LegacyHint, TheLongestChannelNameFitsAfterAShortReplyOnly) {
+  // '#test-' and a 25-character region: the longest name a companion's channel can hold
+  const char* channel = "#test-abcdefghij-klmnopqrst-uvw";
+  ASSERT_EQ(31u, strlen(channel));
+  HintRing ring;
+  char text[HINT_TEXT];
+  // 38 characters of hint: it follows a direct reply...
+  copyText(text, sizeof(text), "SE-JKG-Rep: [LouHome] #a1b2c3d4 SNR -12.5 RSSI -118 0h direct");
+  EXPECT_TRUE(ring.add(text, channel, 9, 1000));
+  EXPECT_LT(strlen(text), HINT_TEXT);
+  // ...and is left off a three-hop one, which keeps its measurements instead
+  const char* far = "SE-JKG-Rep: [LouHome] #a1b2c3d4 SNR -12.5 RSSI -118 3h E63009,DE5A14,4AC61A";
+  copyText(text, sizeof(text), far);
+  EXPECT_FALSE(ring.add(text, channel, 10, 1000));
+  EXPECT_STREQ(far, text);
+  // while a county's name follows that same reply
+  EXPECT_TRUE(ring.add(text, "#test-se-jkp", 10, 1000));
+}
+
+TEST(LegacyHint, AClockThatStartedAgainTellsAgainRatherThanNever) {
+  // The clock is the node's uptime: after a reboot (the ring is empty anyway) or a wrap
+  // it reads less than the stamp, and that must not silence the hint for good.
+  HintRing ring;
+  char text[HINT_TEXT];
+  copyText(text, sizeof(text), PLAIN_REPLY);
+  EXPECT_TRUE(ring.add(text, "#test-se-jkp", 3, 4000000));
+  copyText(text, sizeof(text), PLAIN_REPLY);
+  EXPECT_TRUE(ring.add(text, "#test-se-jkp", 3, 10));
+}
+
+TEST(LegacyHint, ASeventeenthSenderEvictsTheOldestAndNothingElse) {
+  HintRing ring;
+  char text[HINT_TEXT];
+  for (uint32_t i = 1; i <= AUTOREPLY_HINT_SENDERS + 1; i++) {
+    copyText(text, sizeof(text), PLAIN_REPLY);
+    EXPECT_TRUE(ring.add(text, "#test-se-jkp", 1000 + i, 100 + i));
+  }
+  copyText(text, sizeof(text), PLAIN_REPLY);
+  EXPECT_FALSE(ring.add(text, "#test-se-jkp", 1002, 500));   // still remembered
+  EXPECT_TRUE(ring.add(text, "#test-se-jkp", 1001, 500));    // the oldest was evicted
+}
+
+TEST(LegacyHint, AHintedReplyNeverTriggersAReply) {
+  // The hint puts the keyword's channel name inside a reply. The invariant "a reply can
+  // never trigger a reply" must hold for it on every lane a node listens on.
+  const char* bodies[] = {
+    "SE-JKG-Rep: [LouHome] #a1b2c3d4 SNR 1.0 RSSI -100 2h AA,BB - use #test-se-jkp",
+    "SE-JKG-Rep: [LouHome] SNR 1.0 RSSI -100 0h direct - use #test-se-jkp",
+    "SE-JKG-Rep: SNR 1.0 RSSI -100 0h direct - use #test-se-jkp",
+    "SE-JKG-Rep: [test] SNR 1.0 RSSI -100 0h direct - use #test-se",
+    "test: [test a1b2c3d4] SNR 1.0 RSSI -100 0h direct - use #test-test",
+    "[test a1b2c3d4] SNR 1.0 RSSI -100 0h direct - use #test-se-jkp",
+    "SNR 1.0 RSSI -100 0h direct - use #test-se-jkp",
+  };
+  for (const char* b : bodies) {
+    char text[256];
+    copyText(text, sizeof(text), b);
+    EXPECT_FALSE(autoReplyParseRequest(text, "test").is_trigger) << b;
+    copyText(text, sizeof(text), b);
+    const char* id; size_t id_len;
+    EXPECT_FALSE(autoReplyParsePrivateTest(text, "test", &id, &id_len)) << b;
+  }
+  // and what the firmware itself builds is one of those shapes
+  HintRing ring;
+  char text[HINT_TEXT];
+  copyText(text, sizeof(text), "test: [test] SNR 1.0 RSSI -100 0h direct");
+  ASSERT_TRUE(ring.add(text, "#test-test", 1, 1));
+  EXPECT_FALSE(autoReplyParseRequest(text, "test").is_trigger);
+}
+
+TEST(LegacyHint, TheStateSaysWhyItDoesNothing) {
+  EXPECT_STREQ("on", autoReplyHintState(true, true, true));
+  EXPECT_STREQ("off", autoReplyHintState(false, true, true));
+  EXPECT_STREQ("on, inert: no legacy channel", autoReplyHintState(true, false, true));
+  EXPECT_STREQ("on, inert: no region channel to name", autoReplyHintState(true, true, false));
+}
+
+TEST(AutoReplyConfig, V10KeepsTheHintSwitch) {
+  AutoReplyStoredConfig in; autoReplyConfigDefaults(&in);
+  in.hint = false;
+  uint8_t buf[AUTOREPLY_CONFIG_MAX_BYTES];
+  size_t n = autoReplyConfigEncode(&in, buf, sizeof(buf));
+  EXPECT_EQ(80u, n);
+  EXPECT_EQ(10, buf[0]);
+  EXPECT_FALSE(decodeFrom(std::vector<uint8_t>(buf, buf + n)).hint);
+  in.hint = true;
+  n = autoReplyConfigEncode(&in, buf, sizeof(buf));
+  EXPECT_TRUE(decodeFrom(std::vector<uint8_t>(buf, buf + n)).hint);
+}
+
+TEST(AutoReplyConfig, AV9FileTakesTheHintOn) {
+  // A node upgrading from lou-19..21 has no field for it and gets the default, on --
+  // even with a stray byte after the national name that v9 never defined.
+  AutoReplyStoredConfig in; autoReplyConfigDefaults(&in);
+  in.enabled = true; in.legacy = true; strcpy(in.region, "se-jkp");
+  uint8_t buf[AUTOREPLY_CONFIG_MAX_BYTES];
+  size_t n = autoReplyConfigEncode(&in, buf, sizeof(buf));
+  buf[0] = 9;
+  buf[n - 1] = 0;                                   // would read as "off" if v9 had the field
+  AutoReplyStoredConfig out = decodeFrom(std::vector<uint8_t>(buf, buf + n));
+  EXPECT_TRUE(out.hint);
+  EXPECT_TRUE(out.enabled); EXPECT_STREQ("se-jkp", out.region);
+  // and a v9 file of its true length, 79 bytes
+  out = decodeFrom(std::vector<uint8_t>(buf, buf + 79));
+  EXPECT_TRUE(out.hint);
+}
+
+TEST(AutoReplyConfig, AV10FileReadByAV9ReleaseKeepsEveryOlderSetting) {
+  // A lou-21 node reads the 79 bytes it knows: a downgrade loses only the hint switch.
+  AutoReplyStoredConfig in; autoReplyConfigDefaults(&in);
+  in.enabled = true; in.hops = 5; strcpy(in.region, "se-jkp"); in.legacy = false;
+  in.national = AUTOREPLY_NATIONAL_OFF; in.hint = false;
+  uint8_t buf[AUTOREPLY_CONFIG_MAX_BYTES];
+  size_t n = autoReplyConfigEncode(&in, buf, sizeof(buf));
+  ASSERT_EQ(80u, n);
+  AutoReplyStoredConfig out = decodeFrom(std::vector<uint8_t>(buf, buf + 79));
+  EXPECT_TRUE(out.enabled); EXPECT_EQ(5, out.hops); EXPECT_STREQ("se-jkp", out.region);
+  EXPECT_FALSE(out.legacy); EXPECT_EQ(AUTOREPLY_NATIONAL_OFF, out.national);
+  EXPECT_TRUE(out.hint);                            // not reached: the default
 }

@@ -157,7 +157,7 @@ plane's rules need are listed as fork files, so core has the same copies.
 ### Auto-reply on core
 
 A core image has no MQTT and so no `mqtt.iata`: no legacy `#test-<iata>` channel, and the node
-answers on `#test-<region home>` (or `autoreply.region`) and stays silent until one is set; `get autoreply` shows `legacy on, inert: no MQTT`.
+answers on `#test-<region home>` (or `autoreply.region`) and stays silent until one is set; `get autoreply` shows `legacy on, inert: no MQTT`. From lou-22 an Observer image's reply on the legacy channel also names the region's channel, once in 24 hours per sender (`set autoreply.hint on|off`, default on; [autoreply.md](autoreply.md)).
 Its replies are measured by the Observer nodes that hear them. Cost, measured on `fork/core`
 (static RAM / flash, `ar` against the same board with no feature):
 

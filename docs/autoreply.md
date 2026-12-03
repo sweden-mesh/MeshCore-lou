@@ -64,6 +64,19 @@ probe on one channel draws one reply per node, and only a probe sent on both cha
 two. A region spelled like the IATA code is one channel and is answered once. When adoption
 of the region channels is high, `set autoreply.legacy off` ends it without a flashing round.
 
+**The hint on the legacy channel (lou-22).** A reply on `#test-<iata>` also names the region's
+channel, so whoever still tests on the old one learns where to go:
+`SE-JKP-Rep: [Louie] SNR 9.5 RSSI -87 2h AA,BB - use #test-se-jkp`. It is part of the same
+reply, never a second transmission, and costs about 19 characters of airtime for a county's
+name. One sender is told at most once in 24 hours (by name, whatever correlation id the request
+carries); their other replies are the plain report. The node remembers 16 senders in RAM, by
+its uptime clock: a reboot forgets, and a seventeenth sender in a day makes the oldest be told
+once more. The hint goes in whole or not at all: a reply already too long for it (a long path
+and a long region name) is sent without it, and that sender is told with their next reply that
+has room. A node with no region channel has nothing to name and says nothing, and replies on
+the region's and the national channel never carry it. On by default;
+`set autoreply.hint off` ends it without a flashing round.
+
 A build without the Observer's MQTT bridge has no `mqtt.iata`, so it has no legacy channel at
 all: it answers on its region's channel only, and stays silent until a home region (or
 `autoreply.region`) is set. `set autoreply on` says so.
@@ -116,7 +129,9 @@ firmware knows and the rest is ignored, so a rollback to any version from 5 onwa
 every setting that version understands. Format 8 (ar-12) appends `autoreply.legacy`; a
 release before ar-12 keeps `autoreply.region` as the reply's scope alone and answers on
 `#test-<iata>` as it always did. Format 9 (lou-19) appends `autoreply.national`; an older
-release keeps every other setting and has no national channel.
+release keeps every other setting and has no national channel. Format 10 (lou-22) appends
+`autoreply.hint`; an older release keeps every other setting and sends no hint, and a file from
+an older release takes the hint on.
 
 ## Commands
 
@@ -178,6 +193,18 @@ nobody any airtime.
 
 A bare `test` keeps working and will continue to. Fleets are flashed slowly, and a firmware
 that answered only the id form would drop every not-yet-updated node out of a survey.
+
+#### Name the region's channel in replies on the legacy channel
+
+- `get autoreply.hint`
+- `set autoreply.hint on|off`
+
+**Default:** `on`
+
+While on, a reply on `#test-<iata>` ends with ` - use #test-<region>`, at most once in 24 hours
+per sender (see "The hint on the legacy channel" above). `get autoreply.hint` answers `on`,
+`off`, or `on, inert: ...` when the node has no legacy channel or no region channel to name.
+`get autoreply` says `legacy on, no hint` when it is off.
 
 #### Limit how far away a request can be
 
