@@ -448,6 +448,61 @@ struct AutoReplyBudgets {
   }
 };
 
+// ---- the legacy channel's hint (lou-22) --------------------------------------
+//
+// A request on '#test-<iata>' is answered as before, and the same reply also names the
+// region's own channel, so whoever still tests on the old one learns where to go:
+// "... 2h AA,BB - use #test-se-jkp". It is part of the reply, never a second transmission.
+//
+// On by default and for every older config; `set autoreply.hint off` ends it without a
+// flashing round. Operator 2026-12-03.
+#define AUTOREPLY_HINT_DEF      true
+// One sender is told at most once in this long; their other replies stay as they were.
+#define AUTOREPLY_HINT_SECS     86400UL
+// Senders remembered as told. RAM only: a reboot forgets, and a seventeenth sender in a
+// day evicts the oldest, who is then told once more. Neither adds a transmission.
+#define AUTOREPLY_HINT_SENDERS  16
+#define AUTOREPLY_HINT_LEAD     " - use "
+
+// Whether a reply on this lane may carry the hint at all: the switch is on, the request
+// came in on the legacy channel, and there is a region channel to name. A node with no
+// region has no new channel and says nothing.
+static inline bool autoReplyHintWanted(bool hint, bool legacy_lane, const char* region_channel) {
+  return hint && legacy_lane && region_channel != NULL && region_channel[0] != 0;
+}
+
+// Whether the whole hint fits after `text` in a buffer of `size`. The hint goes in whole
+// or not at all: half a channel name would send people to a channel that does not exist.
+static inline bool autoReplyHintFits(const char* text, size_t size, const char* region_channel) {
+  if (text == NULL || region_channel == NULL) return false;
+  return strlen(text) + strlen(AUTOREPLY_HINT_LEAD) + strlen(region_channel) + 1 <= size;
+}
+
+// The hint as `get autoreply.hint` shows it: the switch, and why it does nothing when
+// it is on with nothing to do.
+static inline const char* autoReplyHintState(bool hint, bool legacy_channel, bool region_channel) {
+  if (!hint) return "off";
+  if (!legacy_channel) return "on, inert: no legacy channel";
+  return region_channel ? "on" : "on, inert: no region channel to name";
+}
+
+// Appends the hint to a built reply when every rule allows it, and returns whether it
+// did. `now_secs` is a monotonic clock, not the wall clock, which the mesh or the app can
+// step. A sender is charged only when the hint really goes out, so a reply too long to
+// carry it does not spend their day.
+static inline bool autoReplyAddHint(char* text, size_t size, bool hint, bool legacy_lane,
+                                    const char* region_channel, AutoReplySender* told,
+                                    uint8_t count, uint8_t& next_told, uint32_t sender_id,
+                                    uint32_t now_secs) {
+  if (!autoReplyHintWanted(hint, legacy_lane, region_channel)) return false;
+  if (!autoReplyHintFits(text, size, region_channel)) return false;
+  if (!autoReplySenderAllowed(told, count, next_told, sender_id, now_secs,
+                              AUTOREPLY_HINT_SECS)) return false;
+  strcat(text, AUTOREPLY_HINT_LEAD);
+  strcat(text, region_channel);
+  return true;
+}
+
 // A correlation id is exactly this many hex characters. Fixed rather than ranged
 // so the reply budget can be reasoned about, and so a half-typed id is a
 // non-trigger rather than a shorter id.
@@ -642,6 +697,7 @@ static inline uint32_t autoReplySlotDelayMs(uint8_t rotated, uint8_t slots,
 //   v7  ... slot window_start(LE16) window_end(LE16) slots
 //   v8  ... legacy                          from ar-12 region[] also names the channel
 //   v9  ... national national_name[32]      lou-19, the national lane
+//   v10 ... hint                            lou-22, the legacy channel names the new one
 //
 // Append-only from v4: a later version adds fields after the ones before it, never
 // between them, so a file written by *newer* firmware is read by the fields this one
@@ -650,7 +706,7 @@ static inline uint32_t autoReplySlotDelayMs(uint8_t rotated, uint8_t slots,
 #ifndef AUTOREPLY_MAX_REGION
   #define AUTOREPLY_MAX_REGION 31
 #endif
-#define AUTOREPLY_CONFIG_VERSION   9
+#define AUTOREPLY_CONFIG_VERSION   10
 #define AUTOREPLY_CONFIG_MAX_BYTES 96
 // Whether a `test` addressed privately to this node is answered at all. **On** since
 // 2026-09-20 (operator): "when someone messages the repeater in private the answer should
@@ -695,6 +751,7 @@ struct AutoReplyStoredConfig {
   bool legacy;
   uint8_t national;
   char national_name[AUTOREPLY_MAX_REGION + 1];
+  bool hint;
 };
 
 static inline void autoReplyConfigDefaults(AutoReplyStoredConfig* c) {
@@ -709,6 +766,7 @@ static inline void autoReplyConfigDefaults(AutoReplyStoredConfig* c) {
   c->slots = AUTOREPLY_SLOTS_DEF;
   c->legacy = AUTOREPLY_LEGACY_DEF;
   c->national = AUTOREPLY_NATIONAL_DEF;
+  c->hint = AUTOREPLY_HINT_DEF;
 }
 
 // Reads a stored config of any version into `out`, which should hold the defaults on
@@ -751,6 +809,7 @@ static inline bool autoReplyConfigDecode(const uint8_t* buf, size_t len,
       at += sizeof(out->national_name);
     }
     out->national_name[sizeof(out->national_name) - 1] = 0;
+    if (ver >= 10 && AR_HAS(1)) out->hint = buf[at++] != 0;
     // A setting this version does not know, or a name the setting needs and lacks, is a
     // damaged file, and takes the default.
     if (out->national > AUTOREPLY_NATIONAL_NAMED
@@ -792,7 +851,8 @@ static inline bool autoReplyConfigDecode(const uint8_t* buf, size_t len,
 // Writes the current version. Returns the bytes written, or 0 if `size` is too small.
 static inline size_t autoReplyConfigEncode(const AutoReplyStoredConfig* c, uint8_t* buf,
                                            size_t size) {
-  const size_t need = 1 + 4 + sizeof(c->region) + 1 + 1 + 6 + 1 + 1 + sizeof(c->national_name);
+  const size_t need = 1 + 4 + sizeof(c->region) + 1 + 1 + 6 + 1 + 1 + sizeof(c->national_name)
+                      + 1;
   if (c == NULL || buf == NULL || size < need) return 0;
   size_t at = 0;
   buf[at++] = AUTOREPLY_CONFIG_VERSION;
@@ -810,6 +870,7 @@ static inline size_t autoReplyConfigEncode(const AutoReplyStoredConfig* c, uint8
   buf[at++] = c->legacy ? 1 : 0;
   buf[at++] = c->national;
   memcpy(&buf[at], c->national_name, sizeof(c->national_name)); at += sizeof(c->national_name);
+  buf[at++] = c->hint ? 1 : 0;
   return at;
 }
 
