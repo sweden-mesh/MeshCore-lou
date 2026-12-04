@@ -79,6 +79,7 @@
 #include <helpers/PositionRounding.h>
 #include <helpers/SosMessage.h>
 #include <helpers/QuietNotify.h>
+#include <helpers/MessageResend.h>
 #if defined(ESP32_PLATFORM) || defined(ESP32)
   #define POWER_FAMILY_HERE POWER_FAMILY_ESP32
 #elif defined(NRF52_PLATFORM)
@@ -166,6 +167,9 @@ private:
   BlockList _blocked;                 // senders whose chat messages are thrown away
   SosLimiter _sos_limit, _sos_clear_limit;   // one alarm, one all-clear a minute
   bool sendOnSosChannel(const char* text);
+  ResendList _resends;                // private messages the radio tries again by itself
+  void checkResends();
+  void tellResend(uint8_t kind, uint32_t first_code, uint8_t attempt, uint32_t wait);
 public:
   bool notifySilencedNow();   // for the screen's notify(), through lou_notify_silenced
 private:

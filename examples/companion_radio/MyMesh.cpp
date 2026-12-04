@@ -130,6 +130,7 @@
 #define PUSH_CODE_PATH_DISCOVERY_RESPONSE 0x8D
 #define PUSH_CODE_CONTROL_DATA          0x8E   // v8+
 #define PUSH_CODE_CONTACT_DELETED       0x8F // used to notify client app of deleted contact when overwriting oldest
+#define PUSH_CODE_LOU_RESEND            0xC8 // lou: what became of a message the radio tries again (helpers/MessageResend.h)
 #define PUSH_CODE_CONTACTS_FULL         0x90 // used to notify client app that contacts storage is full
 
 #define ERR_CODE_UNSUPPORTED_CMD        1
@@ -407,6 +408,28 @@ ContactInfo*  MyMesh::processAck(const uint8_t *data) {
     uint32_t ack_crc;
     memcpy(&ack_crc, data, 4);
     _listener->onACKRecv(ack_crc);
+  }
+  // lou: a confirmation for any attempt of a message the radio tries again ends the trying, and
+  // the app hears of it under the code it was given when it sent.
+  uint32_t heard_code, first_code;
+  memcpy(&heard_code, data, 4);
+  if (_resends.confirmed(heard_code, &first_code)) {
+    // The time and the contact come from the stock table's entry for the first attempt; a message
+    // that many newer sends pushed out of that table is confirmed all the same, with no time.
+    ContactInfo* contact = NULL;
+    uint32_t trip_time = 0;
+    for (int i = 0; i < EXPECTED_ACK_TABLE_SIZE; i++) {
+      if (expected_ack_table[i].ack != first_code) continue;
+      trip_time = _ms->getMillis() - expected_ack_table[i].msg_sent;
+      contact = expected_ack_table[i].contact;
+      expected_ack_table[i].ack = 0;
+      break;
+    }
+    out_frame[0] = PUSH_CODE_SEND_CONFIRMED;
+    memcpy(&out_frame[1], &first_code, 4);
+    memcpy(&out_frame[5], &trip_time, 4);
+    _serial->writeFrame(out_frame, 9);
+    if (contact) return contact;
   }
   // see if matches any in a table
   for (int i = 0; i < EXPECTED_ACK_TABLE_SIZE; i++) {
@@ -1282,6 +1305,11 @@ void MyMesh::handleCmdFrame(size_t len) {
         memcpy(&out_frame[2], &expected_ack, 4);
         memcpy(&out_frame[6], &est_timeout, 4);
         _serial->writeFrame(out_frame, 10);
+        // lou: with `resend` set, the radio tries a first attempt again by itself
+        if (txt_type == TXT_TYPE_PLAIN && _prefs.lou_resend > 0 && attempt == 0 && expected_ack != 0 &&
+            !_resends.take(_prefs.lou_resend, attempt, pub_key_prefix, msg_timestamp, text, expected_ack, millis(), est_timeout)) {
+          tellResend(RESEND_TOLD_NOT_TAKEN, expected_ack, 0, 0);
+        }
       }
     } else {
       writeErrFrame(recipient == NULL
@@ -2298,7 +2326,7 @@ bool MyMesh::handleCommand(const char* command, uint32_t sender_timestamp, char*
     status.region_state = _prefs.default_scope_auto;
     status.region_named = _prefs.default_scope_name[0] != 0;
     status.lowbatt_mv = _prefs.lou_lowbatt;
-    status.has = "power,lowbatt,region,block,privacy,sos,quiet"
+    status.has = "power,lowbatt,region,block,privacy,sos,quiet,resend"
   #ifdef ENABLE_USB_INTERFACE
       ",usb"
   #endif
@@ -2390,6 +2418,23 @@ bool MyMesh::handleCommand(const char* command, uint32_t sender_timestamp, char*
       _prefs.lou_quiet_to = to;
       savePrefs();
       sprintf(reply, "> %s", value);
+    }
+    return true;
+  }
+
+  // lou: the radio tries private messages again (helpers/MessageResend.h). `get resend`, `set resend 0..5`.
+  if (strcmp(command, "get resend") == 0) {
+    sprintf(reply, "> %u (%d waiting)", (unsigned)_prefs.lou_resend, _resends.pending());
+    return true;
+  }
+  if (memcmp(command, "set resend ", 11) == 0) {
+    const char* value = &command[11];
+    if (value[0] < '0' || value[0] > '9' || value[1] != 0 || !resendSettingOk(value[0] - '0')) {
+      sprintf(reply, "Error, use 0 to %d", RESEND_MAX_EXTRA);
+    } else {
+      _prefs.lou_resend = (uint8_t)(value[0] - '0');
+      savePrefs();
+      sprintf(reply, "> %u", (unsigned)_prefs.lou_resend);
     }
     return true;
   }
@@ -2970,6 +3015,7 @@ void MyMesh::checkSerialInterface() {
 
 void MyMesh::loop() {
   BaseChatMesh::loop();
+  checkResends();
   // lou: a message handed to a link that is gone is handed out again.
   if (_handover.handed() && !_serial->isConnected()) _handover.linkLost();
 
@@ -3074,6 +3120,39 @@ void MyMesh::saveBlocked() {
   if (!file) return;
   file.write(bytes, sizeof(bytes));
   file.close();
+}
+
+void MyMesh::tellResend(uint8_t kind, uint32_t first_code, uint8_t attempt, uint32_t wait) {
+  if (!_serial->isConnected()) return;   // an app that comes back later asks nothing about old sends
+  uint8_t frame[11];
+  frame[0] = PUSH_CODE_LOU_RESEND;
+  frame[1] = kind;
+  memcpy(&frame[2], &first_code, 4);
+  frame[6] = attempt;
+  memcpy(&frame[7], &wait, 4);
+  _serial->writeFrame(frame, sizeof(frame));
+}
+
+// One message whose wait is over, per turn of the loop: sent again, or given up.
+void MyMesh::checkResends() {
+  int slot = _resends.due(millis());
+  if (slot < 0) return;
+  const ResendEntry* entry = _resends.at(slot);
+  ContactInfo* recipient = lookupContactByPubKey(entry->key, RESEND_KEY_LEN);
+  if (recipient == NULL || !_resends.mayTryAgain(slot)) {   // the contact was removed, or every attempt is used
+    tellResend(RESEND_TOLD_GAVE_UP, _resends.drop(slot), 0, 0);
+    return;
+  }
+  uint8_t attempt = _resends.nextAttempt(slot);
+  if (_resends.nextIsLast(slot)) resetPathTo(*recipient);   // as the stock app does before its last try
+  uint32_t code = 0, wait = 0;
+  if (sendMessage(*recipient, entry->timestamp, attempt, entry->text, code, wait) == MSG_SEND_FAILED) {
+    tellResend(RESEND_TOLD_GAVE_UP, _resends.drop(slot), attempt, 0);
+    return;
+  }
+  uint32_t first_code = entry->codes[0];
+  _resends.sentAgain(slot, code, millis(), wait);
+  tellResend(RESEND_TOLD_AGAIN, first_code, attempt, wait);
 }
 
 bool (*lou_notify_silenced)() = NULL;

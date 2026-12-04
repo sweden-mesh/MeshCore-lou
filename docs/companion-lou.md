@@ -32,6 +32,7 @@ Any other companion answers `Unknown command`. (The firmware's version is the st
 | `power` | `power`, `power off\|recommended\|extreme`, `set power.<switch> on\|off`, `set power.rx off\|on\|deep` | [companion-power.md](companion-power.md) |
 | `lowbatt` | `get lowbatt`, `set lowbatt <mV>\|off` | [companion-power.md](companion-power.md) |
 | `sos` | `sos`, `sos <lat>,<lon>`, `sos clear` | below |
+| `resend` | `get resend`, `set resend 0..5` | below |
 | `quiet` | `get quiet`, `set quiet.app on\|off`, `set quiet.hours off\|HH:MM-HH:MM` | below |
 | `privacy` | `get pos.round`, `set pos.round off\|100\|500\|1000` | below |
 | `block` | `block`, `block key <hex>`, `block name <name>`, `block del <n>`, `block clear` | below |
@@ -51,6 +52,33 @@ Later releases add words. An app written for lou-22 shows nothing for a word it 
 5. Show `held` when it is not `-`: it is the answer to "I switched it on and nothing happened".
 6. Warn about the battery from 200 mV over `lowbatt` (the radio says the voltage in `get lowbatt`
    and in the stock battery frame).
+
+## The radio tries a private message again
+
+MeshCore leaves trying again to the app, so a message is only tried again while the phone is
+connected and awake. `set resend 2` (0 to 5, 0 is off and the default) makes the radio do it: when
+the wait MeshCore estimates for an attempt passes with no confirmation, it sends the same message
+again, up to that many extra times, the last one by flood after resetting the path, as the stock
+app does. **An app that sets this must stop its own retries**: both layers trying again would
+multiply the transmissions. The radio keeps its side of that: a message the app sends with an
+attempt number other than 0 is the app's own retry and is sent once.
+
+What the app sees for a message it sent as attempt 0:
+
+1. The stock answer to the send, with the confirmation code and the first wait, as always.
+2. For every extra attempt a frame `C8 01 <code, 4> <attempt> <wait ms, 4>`: sent again; the code
+   is always the one from step 1, the wait is the new estimate.
+3. At the end one of: the stock confirmation frame (`82`) with the code from step 1, whichever
+   attempt was confirmed; or `C8 02 <code, 4> <attempt> 00000000`: every attempt went unconfirmed
+   (or the contact is gone, or the message could not be sent again).
+
+`C8 03 <code, 4> 00 00000000` right after step 1 means the message was sent once and is not tried
+again: four are tried again at a time and this was a fifth; the app may retry that one itself.
+The frames go to a connected app only; after a dropped link an app should treat a message still
+without an end as unknown. The first wait in step 1 is for the first attempt only, so an app must
+not mark the message failed when it passes. Texts longer than 158 bytes get at most 3 extra
+attempts (a MeshCore limit on attempts above 3). Settings and waiting messages do not survive a
+restart of the radio.
 
 ## Quieter notifications
 
