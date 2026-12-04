@@ -8,6 +8,10 @@
 #       combination `co`, boards from scripts/boards-companion.txt, built on the core base. Its
 #       version is <base version>-<revision> with no MCU or combination in it: the app is shown
 #       20 characters of it, so the name of the release must come first.
+#       With LOU_ESP32_CORE=<packages dir> in the environment (scripts/esp32-core/fetch-core.sh
+#       makes one), the ESP32 companions are built against lou's core, which has the chip's
+#       power management compiled in; without it they are built against the stock core, where
+#       the cpu and light power switches change nothing.
 #   -c  combinations, the codes as/ar/rc run together in that order. Default (lou-22, operator
 #       2026-12-02): asarrc, the one full image a board gets (each feature is off until a setting
 #       switches it on); on fork/core the boards in SMALL, which it does not fit, get asar and
@@ -168,8 +172,13 @@ for combo in $COMBOS; do
     case " $QUIET_ENVS " in *" $env "*) quiet=1 ;; esac
     extra="${quiet:+ -UMQTT_DEBUG}"
     # A companion's USB port carries the app's frames: no debug text may be written to it, and
-    # 37 of upstream's Bluetooth envs log there (BLE_DEBUG_LOGGING).
-    if [ "$KIND" = companion ]; then quiet=1; extra=""; fi
+    # 37 of upstream's Bluetooth envs log there (BLE_DEBUG_LOGGING). The logging switches are
+    # undefined one by one: build.sh's DISABLE_DEBUG also removes CFG_DEBUG, without which the
+    # nRF52 core does not compile.
+    if [ "$KIND" = companion ]; then
+      quiet=""
+      extra=" -UMESH_DEBUG -UMESH_PACKET_LOGGING -UBLE_DEBUG_LOGGING -UWIFI_DEBUG_LOGGING -UETHERNET_DEBUG_LOGGING -UBRIDGE_DEBUG -UGPS_NMEA_DEBUG"
+    fi
     case " $NO_LADDER " in *" $variant "*) extra="$extra -DNO_FORK_LADDER=1" ;; esac
     case " $NO_UPKEEP " in *" $variant "*) extra="$extra -DNO_FORK_UPKEEP=1" ;; esac
     case " $NO_MESH_CLOCK " in *" $variant "*) extra="$extra -DNO_FORK_MESH_CLOCK=1" ;; esac
@@ -177,7 +186,7 @@ for combo in $COMBOS; do
     case " $NO_FILTER " in *" $variant "*) extra="$extra -DNO_FORK_FILTER=1" ;; esac
     if [ $DRY -eq 1 ]; then
       if [ "$KIND" = companion ]; then
-        echo "$env $combo flags='$flags$extra' version=$BASE_VERSION-$REV variant=$variant quiet"
+        echo "$env $combo flags='$flags$extra' version=$BASE_VERSION-$REV variant=$variant"
       else
         echo "$env $combo flags='$flags$extra' version=<mcu>-$BASE_VERSION-$REV-$combo variant=$variant${quiet:+ quiet}"
       fi
@@ -196,8 +205,15 @@ for combo in $COMBOS; do
     ok=0
     for attempt in 1 2; do
       echo "[$n/$total] $variant ($mcu)${quiet:+, debug off}$([ $attempt -eq 2 ] && echo ", retry")"
+      # An ESP32 companion is built against lou's core (power management on) when LOU_ESP32_CORE
+      # names its packages directory (scripts/esp32-core); everything else uses the stock packages.
+      packages="${PLATFORMIO_PACKAGES_DIR:-}"
+      if [ "$KIND" = companion ] && [ -n "${LOU_ESP32_CORE:-}" ]; then
+        case "$mcu" in esp32*) packages="$LOU_ESP32_CORE" ;; esac
+      fi
       if DISABLE_DEBUG="${quiet:-${DISABLE_DEBUG:-}}" PLATFORMIO_BUILD_FLAGS="$flags$extra" \
          FIRMWARE_VERSION="$version" OTA_VARIANT="$variant" \
+         env ${packages:+"PLATFORMIO_PACKAGES_DIR=$packages"} \
          bash build.sh build-firmware "$env" > "$LOGS/$variant.log" 2>&1; then
         ok=1; break
       fi

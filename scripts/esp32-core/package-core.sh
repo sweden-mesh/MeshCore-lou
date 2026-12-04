@@ -41,5 +41,12 @@ package = json.load(open(path))
 package["version"] = package["version"].split("+")[0] + "+lou." + ".".join(built)
 package["description"] += " (lou: power management on for " + ", ".join(built) + ")"
 json.dump(package, open(path, "w"), indent=2)
+# PlatformIO prints the version of its own record of the package, not package.json's.
+import os
+record = os.path.join(os.path.dirname(path), ".piopm")
+if os.path.exists(record):
+    meta = json.load(open(record))
+    meta["version"] = package["version"]
+    json.dump(meta, open(record, "w"))
 PY
 echo "packages for lou's core in $OUT (power management:$built)"
