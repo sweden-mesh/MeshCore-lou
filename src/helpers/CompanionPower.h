@@ -115,6 +115,25 @@ static inline bool powerSuspended(uint16_t stored, PowerFamily family, const Pow
   return now.wifi_active && powerSwitches(stored, family) != 0;
 }
 
+// --- radio RX sleep: what the switch's level asks of the radio ----------------------------------
+// The radio sleeps between listening windows timed to catch a sender's preamble
+// (radiolib/RXPowerSaving). "on" assumes a 16-symbol preamble and so hears every sender; "deep"
+// assumes the 32 symbols that senders from MeshCore 1.16 use and does not hear older ones. Both
+// at the catch level PowerSaving 18 calls balanced.
+struct PowerRxPlan {
+  bool enabled;
+  uint8_t level;
+  uint8_t preamble;
+};
+#define POWER_RX_CATCH_LEVEL 6
+static inline PowerRxPlan powerRxPlan(uint8_t rx_level) {
+  PowerRxPlan plan;
+  plan.enabled = rx_level != POWER_RX_OFF;
+  plan.level = POWER_RX_CATCH_LEVEL;
+  plan.preamble = rx_level >= POWER_RX_DEEP ? 32 : 16;
+  return plan;
+}
+
 // --- ESP32: what the chip's power management is asked for --------------------------------------
 // From IoTThinks' PowerSaving 18 (PowerSaving.cpp, by Kevin Le): the processor scales between
 // 10 and 80 MHz (Bluetooth needs 80 at its peaks), and automatic light sleep is used only on

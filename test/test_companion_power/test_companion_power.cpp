@@ -197,6 +197,31 @@ TEST(PowerInForce, WithNothingSpecialItIsTheSwitches) {
   EXPECT_EQ(0, powerInForce(0, ESP, QUIET)) << "untouched and not benched: off";
 }
 
+TEST(PowerRx, OffAsksNothingOfTheRadio) {
+  EXPECT_FALSE(powerRxPlan(POWER_RX_OFF).enabled);
+}
+
+TEST(PowerRx, OnListensForTheSixteenSymbolPreambleEverySenderHas) {
+  PowerRxPlan plan = powerRxPlan(POWER_RX_CAUTIOUS);
+  EXPECT_TRUE(plan.enabled);
+  EXPECT_EQ(16, plan.preamble);
+  EXPECT_EQ(6, plan.level);
+}
+
+TEST(PowerRx, DeepListensForThirtyTwoSymbols) {
+  PowerRxPlan plan = powerRxPlan(POWER_RX_DEEP);
+  EXPECT_TRUE(plan.enabled);
+  EXPECT_EQ(32, plan.preamble);
+  EXPECT_EQ(6, plan.level);
+}
+
+TEST(PowerRx, TheLevelInForceIsWhatTheRadioGets) {
+  uint16_t extreme = powerProfileWord(POWER_EXTREME, POWER_FAMILY_NRF52) | POWER_CHOSEN;
+  PowerConditions repeating = { false, true, false }, quiet = { false, false, false };
+  EXPECT_EQ(32, powerRxPlan(powerRxLevel(powerInForce(extreme, POWER_FAMILY_NRF52, quiet))).preamble);
+  EXPECT_FALSE(powerRxPlan(powerRxLevel(powerInForce(extreme, POWER_FAMILY_NRF52, repeating))).enabled) << "a repeating companion hears everything";
+}
+
 TEST(PowerEsp32, NothingInForceLeavesTheChipAsItWas) {
   PowerEsp32Plan p = powerEsp32Plan(0, true, 240);
   EXPECT_EQ(240, p.max_mhz);

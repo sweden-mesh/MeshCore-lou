@@ -5,8 +5,8 @@ is the reference for the console commands; an app sends them over the companion 
 frame (`CMD_RUN_CLI_COMMAND`, protocol 14 and later).
 
 **State of the work:** the settings, the profiles and the commands are in, and the ESP32 switches
-`cpu`, `ble.sleep`, `light` and `ble.tune` drive the chip. The other switches are stored and shown
-and change nothing yet.
+`cpu`, `ble.sleep`, `light` and `ble.tune` drive the chip, and `rx` the radio. `idle`, `gps` and
+`lna.off` are stored and shown and change nothing yet.
 
 ## Commands
 
@@ -65,6 +65,19 @@ While no phone is connected the radio advertises every 200 ms instead of every 2
 request: a phone may decline it, and then its own timing stays. Off: the link is as MeshCore
 leaves it, and nothing is asked. From IoTThinks' PowerSaving 18 (the tuning by jhuebert), with
 its numbers; the rule is `src/helpers/BleLinkPace.h`.
+
+## `rx`: the radio sleeps between listening windows
+
+The radio itself (SX1262, SX1268 and LR1110; other radios stay in continuous receive) sleeps
+between short listening windows timed to catch the preamble a sender puts in front of a packet.
+`on` assumes 16 symbols of preamble, which every MeshCore sender has, so nothing is missed by
+design; `deep` assumes the 32 symbols that senders from MeshCore 1.16 use at SF 8 and below, sleeps
+longer, and does not hear older senders. Both use the catch level PowerSaving 18 calls balanced.
+At SF 8 and 62.5 kHz the radio listens about 68 % of the time with `on` and about 36 % with `deep`.
+While the companion repeats for others the radio does not sleep. The code is the fork's port of
+IoTThinks' RX power saving (docs/rx-power-saving.md); a companion whose `rx` was never on drives
+its radio exactly as MeshCore does. The repeater's `set radio.rxps` is not the companion's way in:
+the power switch is.
 
 ## ESP32: what the chip needs
 

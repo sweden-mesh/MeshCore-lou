@@ -107,6 +107,10 @@ public:
   void setBLEPin(uint32_t active_pin);
 
   void loop();
+
+  // lou: radio RX sleep at the level the power switches have in force (helpers/CompanionPower.h).
+  // Cheap when nothing changed; asks the radio again after its parameters were set.
+  void applyPowerRx(uint8_t rx_level);
   void handleCmdFrame(size_t len);
 
   void enterCLIRescue() override;
@@ -126,6 +130,10 @@ public:
   void autoScopeLoop();
   uint32_t monoSecs() const;
   const AutoScopeTable& getAutoScopeHeard() const { return autoscope_heard; }
+
+private:
+  uint8_t _power_rx_applied = 0xFF;   // 0xFF: the radio has to be asked (again)
+  bool _power_rx_ever = false;        // RX sleep was switched on at least once since start
 
 protected:
   float getAirtimeBudgetFactor() const override;

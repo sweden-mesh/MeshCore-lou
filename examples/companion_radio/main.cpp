@@ -373,19 +373,27 @@ void loop() {
 #endif
   }
 
-#if defined(LOU_COMPANION) && defined(ESP32)
+#if defined(LOU_COMPANION)
   {
-    // lou: the power switches drive the chip (docs/companion-power.md)
+    // lou: the power switches drive the chip and the radio (docs/companion-power.md)
   #ifdef ENABLE_WIFI_INTERFACE
     bool wifi_on = wifi_enabled && wifi_ssid[0];
   #else
     bool wifi_on = false;
   #endif
-    companion_power.loop(the_mesh.getNodePrefs()->lou_power, wifi_on, the_mesh.getNodePrefs()->isRepeatEn(),
+    bool repeating = the_mesh.getNodePrefs()->isRepeatEn();
+  #if defined(ESP32)
+    companion_power.loop(the_mesh.getNodePrefs()->lou_power, wifi_on, repeating,
                          !the_mesh.hasPendingWork() && !interface_manager.isWriteBusy());
-  #if defined(BLE_PIN_CODE)
-    bluetooth_interface.setLinkTuning((companion_power.inForce() & POWER_SW_BLE_TUNE) != 0);
+    uint16_t in_force = companion_power.inForce();
+    #if defined(BLE_PIN_CODE)
+    bluetooth_interface.setLinkTuning((in_force & POWER_SW_BLE_TUNE) != 0);
+    #endif
+  #else
+    PowerConditions power_now = { wifi_on, repeating, false };
+    uint16_t in_force = powerInForce(the_mesh.getNodePrefs()->lou_power, POWER_FAMILY_HERE, power_now);
   #endif
+    the_mesh.applyPowerRx(powerRxLevel(in_force));
   }
 #endif
 

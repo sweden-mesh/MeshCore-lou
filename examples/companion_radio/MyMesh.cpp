@@ -1099,6 +1099,7 @@ void MyMesh::begin() {
   _store->loadChannels(this);
 
   radio_driver.setParams(_prefs.freq, _prefs.bw, _prefs.sf, _prefs.cr);
+  _power_rx_applied = 0xFF;
   radio_driver.setTxPower(_prefs.tx_power_dbm);
   radio_driver.setRxBoostedGainMode(_prefs.rx_boosted_gain);
 
@@ -1546,6 +1547,7 @@ void MyMesh::handleCmdFrame(size_t len) {
       savePrefs();
 
       radio_driver.setParams(_prefs.freq, _prefs.bw, _prefs.sf, _prefs.cr);
+      _power_rx_applied = 0xFF;
       MESH_DEBUG_PRINTLN("OK: CMD_SET_RADIO_PARAMS: f=%d, bw=%d, sf=%d, cr=%d", freq, bw, (uint32_t)sf,
                          (uint32_t)cr);
 
@@ -2198,6 +2200,7 @@ bool MyMesh::handleCommand(const char* command, uint32_t sender_timestamp, char*
   }
 
   if (_prefs.getRadioPrefs()->handleCommand(command, sender_timestamp, reply)) {  // is radio CLI command?
+    _power_rx_applied = 0xFF;   // it may have set the radio
     if (_prefs.getRadioPrefs()->isDirty()) { savePrefs(); }
     return true;
   }
@@ -2770,5 +2773,25 @@ void MyMesh::loop() {
 
 // To check if there is pending work
 bool MyMesh::hasPendingWork() const {
+#if defined(RX_POWERSAVING) && defined(WRAPPER_CLASS)
+  if (radio_driver.isRxPowerSavingCalibrationActive()) return true;   // loop() samples the noise floor
+#endif
   return _mgr->getOutboundTotal() > 0 || dirty_contacts_expiry != 0;
+}
+
+void MyMesh::applyPowerRx(uint8_t rx_level) {
+  if (rx_level == _power_rx_applied) return;
+#if defined(RX_POWERSAVING) && defined(WRAPPER_CLASS)
+  // A radio that was never asked and is asked for nothing is left as MeshCore drives it.
+  if (!(rx_level == POWER_RX_OFF && _power_rx_applied == 0xFF && !_power_rx_ever)) {
+    PowerRxPlan plan = powerRxPlan(rx_level);
+    RxPowerSavingConfig config;
+    config.enabled = plan.enabled ? 1 : 0;
+    config.level = plan.level;
+    config.preamble = plan.preamble;
+    applyRxPowerSavingConfig(&config, _prefs.sf, _prefs.bw, &radio_driver);
+    if (plan.enabled) _power_rx_ever = true;
+  }
+#endif
+  _power_rx_applied = rx_level;
 }
