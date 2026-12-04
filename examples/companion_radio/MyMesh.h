@@ -75,6 +75,7 @@
 #include <helpers/LouCompanion.h>
 #include <helpers/WaitingMessages.h>
 #include <helpers/TwoCopies.h>
+#include <helpers/BlockList.h>
 #if defined(ESP32_PLATFORM) || defined(ESP32)
   #define POWER_FAMILY_HERE POWER_FAMILY_ESP32
 #elif defined(NRF52_PLATFORM)
@@ -158,6 +159,9 @@ private:
   bool _power_lna_none = false;       // the board has no amplifier it can switch
   LowBattery _low_battery;
   QueueHandover _handover;            // the head of the queue stays until the app asks for the next
+  BlockList _blocked;                 // senders whose chat messages are thrown away
+  void loadBlocked();
+  void saveBlocked();
   bool _lou_pm = false, _lou_wifi = false, _lou_usb = false, _lou_gps = false;
 
 protected:

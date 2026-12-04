@@ -31,6 +31,7 @@ Any other companion answers `Unknown command`. (The firmware's version is the st
 |---|---|---|
 | `power` | `power`, `power off\|recommended\|extreme`, `set power.<switch> on\|off`, `set power.rx off\|on\|deep` | [companion-power.md](companion-power.md) |
 | `lowbatt` | `get lowbatt`, `set lowbatt <mV>\|off` | [companion-power.md](companion-power.md) |
+| `block` | `block`, `block key <hex>`, `block name <name>`, `block del <n>`, `block clear` | below |
 | `region` | none: the stock default-scope frames (`CMD_SET_DEFAULT_FLOOD_SCOPE` with the name `<auto>` to learn, a name to pin, empty to switch off) | [auto-scope-guide.md](auto-scope-guide.md) |
 | `usb` | none: the image also serves the app over USB serial; the connection that last connected or last sent a frame is the one answered | [fork.md](fork.md) |
 | `wifi` | the stock `set wifi.ssid`, `set wifi.pwd`, `set wifi.enabled` | MeshCore's `companion_cli.md` |
@@ -47,6 +48,25 @@ Later releases add words. An app written for lou-22 shows nothing for a word it 
 5. Show `held` when it is not `-`: it is the answer to "I switched it on and nothing happened".
 6. Warn about the battery from 200 mV over `lowbatt` (the radio says the voltage in `get lowbatt`
    and in the stock battery frame).
+
+## Blocked senders
+
+Up to 8 senders whose chat messages the radio throws away before they reach the queue.
+
+| command | answer |
+|---|---|
+| `block` | `> 2 of 8; 0 key 0a1b2c3d4e5f; 1 name Somebody` |
+| `block key <hex>` | blocks private messages from the contact whose public key starts with these bytes (12 to 64 hex digits; the 6-byte prefix a message frame carries is enough) |
+| `block name <name>` | blocks group messages written under exactly this name |
+| `block show <n>` | `> 1 name Somebody`: one entry whole. The list's own line holds what fits in about 140 characters; with long names ask for each of the `2 of 8` |
+| `block del <n>` | removes entry `n` as `block` numbers them |
+| `block clear` | removes all |
+
+A private message is known by its sender's key. A group message carries no key, only the name in
+front of its text, so a group sender is blocked by name: it can be dodged by changing the name,
+and it stops the ordinary nuisance, not a determined one. To block a person everywhere an app adds
+both. Only chat text is thrown away: a blocked repeater still answers a login, and adverts are
+untouched. The sender is not told.
 
 ## Messages that wait for the app
 

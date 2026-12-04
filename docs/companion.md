@@ -11,6 +11,7 @@ USB, and Wi-Fi on the boards where MeshCore puts it ([fork.md](fork.md)).
 | power saving | eight switches and the profiles off, recommended, extreme | [companion-power.md](companion-power.md) |
 | low battery | powers itself off before the cell is drained flat | [companion-power.md](companion-power.md) |
 | waiting messages | kept across a dropped link and a power-off | [companion-lou.md](companion-lou.md) |
+| blocked senders | chat messages from up to 8 senders are thrown away | [companion-lou.md](companion-lou.md) |
 | two copies | the key and the settings each have a second copy | below |
 
 ## Two copies of the key and the settings

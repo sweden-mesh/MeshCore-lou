@@ -521,6 +521,7 @@ void MyMesh::sendFloodScoped(const mesh::GroupChannel& channel, mesh::Packet* pk
 void MyMesh::onMessageRecv(const ContactInfo &from, mesh::Packet *pkt, uint32_t sender_timestamp,
                            const char *text) {
   markConnectionActive(from); // in case this is from a server, and we have a connection
+  if (_blocked.blocksKey(from.id.pub_key, PUB_KEY_SIZE)) return;   // lou: a blocked sender's chat text
   queueMessage(from, TXT_TYPE_PLAIN, pkt, sender_timestamp, NULL, 0, text);
 }
 
@@ -546,11 +547,13 @@ void MyMesh::onSignedMessageRecv(const ContactInfo &from, mesh::Packet *pkt, uin
   markConnectionActive(from);
   // from.sync_since change needs to be persisted
   dirty_contacts_expiry = futureMillis(LAZY_CONTACTS_WRITE_DELAY);
+  if (_blocked.blocksKey(from.id.pub_key, PUB_KEY_SIZE)) return;   // lou
   queueMessage(from, TXT_TYPE_SIGNED_PLAIN, pkt, sender_timestamp, sender_prefix, 4, text);
 }
 
 void MyMesh::onChannelMessageRecv(const mesh::GroupChannel &channel, mesh::Packet *pkt, uint32_t timestamp,
                                   const char *text) {
+  if (_blocked.blocksGroupText(text)) return;   // lou: written under a blocked name
   int i = 0;
   if (app_target_ver >= 3) {
     out_frame[i++] = RESP_CODE_CHANNEL_MSG_RECV_V3;
@@ -1101,6 +1104,7 @@ void MyMesh::begin() {
   addChannel("Public", PUBLIC_GROUP_PSK); // pre-configure public channel
   _store->loadChannels(this);
   loadWaitingMessages();
+  loadBlocked();
 
   radio_driver.setParams(_prefs.freq, _prefs.bw, _prefs.sf, _prefs.cr);
   _power_rx_applied = 0xFF;
@@ -2227,6 +2231,52 @@ bool MyMesh::handleCommand(const char* command, uint32_t sender_timestamp, char*
     return true;
   }
 
+  // lou: blocked senders (helpers/BlockList.h). `block`, `block key <hex>`, `block name <name>`,
+  // `block del <n>`, `block clear`.
+  if (strcmp(command, "block") == 0) {
+    int used = sprintf(reply, "> %d of %d", _blocked.count(), BLOCK_MAX_ENTRIES);
+    for (int n = 0; n < _blocked.count() && used < 100; n++) {
+      used += sprintf(reply + used, "; ");
+      used += blockFormat(n, *_blocked.at(n), reply + used, 140 - used);
+    }
+    return true;
+  }
+  if (memcmp(command, "block ", 6) == 0) {
+    const char* rest = &command[6];
+    int result = -1;
+    if (memcmp(rest, "key ", 4) == 0) {
+      uint8_t key[BLOCK_DATA_LEN];
+      int len = blockHexToBytes(rest + 4, key, sizeof(key));
+      result = len < 0 ? 3 : _blocked.add(BLOCK_KIND_KEY, key, len);
+    } else if (memcmp(rest, "name ", 5) == 0) {
+      result = _blocked.addName(rest + 5);
+    } else if (memcmp(rest, "del ", 4) == 0 && rest[4] >= '0' && rest[4] <= '9' && rest[5] == 0) {
+      result = _blocked.remove(rest[4] - '0') ? 0 : 4;
+    } else if (strcmp(rest, "clear") == 0) {
+      _blocked.clear();
+      result = 0;
+    } else if (memcmp(rest, "show ", 5) == 0 && rest[5] >= '0' && rest[5] <= '9' && rest[6] == 0) {
+      // one entry whole: the list's own line cuts off what does not fit
+      const BlockEntry* entry = _blocked.at(rest[5] - '0');
+      if (entry == NULL) {
+        strcpy(reply, "Error, no such entry");
+      } else {
+        strcpy(reply, "> ");
+        blockFormat(rest[5] - '0', *entry, reply + 2, 120);
+      }
+      return true;
+    }
+    if (result == 0) {
+      saveBlocked();
+      sprintf(reply, "> %d of %d", _blocked.count(), BLOCK_MAX_ENTRIES);
+    } else {
+      strcpy(reply, result == 1 ? "Error, already blocked" : result == 2 ? "Error, the list is full" :
+                    result == 3 ? "Error, a key is 12 to 64 hex digits, a name 1 to 32 bytes" :
+                    result == 4 ? "Error, no such entry" : "Error, use: block key <hex>|name <name>|show <n>|del <n>|clear");
+    }
+    return true;
+  }
+
   // lou: what this radio is and has, for an app (helpers/LouCompanion.h, docs/companion-lou.md).
   if (strcmp(command, "lou") == 0) {
     LouStatus status;
@@ -2240,7 +2290,7 @@ bool MyMesh::handleCommand(const char* command, uint32_t sender_timestamp, char*
     status.region_state = _prefs.default_scope_auto;
     status.region_named = _prefs.default_scope_name[0] != 0;
     status.lowbatt_mv = _prefs.lou_lowbatt;
-    status.has = "power,lowbatt,region"
+    status.has = "power,lowbatt,region,block"
   #ifdef ENABLE_USB_INTERFACE
       ",usb"
   #endif
@@ -2880,6 +2930,28 @@ void MyMesh::keepPrefsInTwoCopies() {
   } else if (_store->loadBackupPrefs(_prefs)) {
     _store->copyPrefs(false);
   }
+}
+
+void MyMesh::loadBlocked() {
+  uint8_t bytes[BLOCK_FILE_LEN];
+  File file = _store->openRead(BLOCK_FILE_NAME);
+  if (!file) return;
+  int n = file.read(bytes, sizeof(bytes));
+  file.close();
+  _blocked.fromBytes(bytes, n);
+}
+
+void MyMesh::saveBlocked() {
+  if (_blocked.count() == 0) {
+    _store->removeFile(BLOCK_FILE_NAME);
+    return;
+  }
+  uint8_t bytes[BLOCK_FILE_LEN];
+  _blocked.toBytes(bytes);
+  File file = _store->openForWrite(BLOCK_FILE_NAME);
+  if (!file) return;
+  file.write(bytes, sizeof(bytes));
+  file.close();
 }
 
 void (*lou_before_power_off)() = NULL;
