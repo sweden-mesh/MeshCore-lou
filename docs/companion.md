@@ -12,6 +12,7 @@ USB, and Wi-Fi on the boards where MeshCore puts it ([fork.md](fork.md)).
 | low battery | powers itself off before the cell is drained flat | [companion-power.md](companion-power.md) |
 | waiting messages | kept across a dropped link and a power-off | [companion-lou.md](companion-lou.md) |
 | an alarm on `#sos` | `!SOS` with position and battery, in FieldMesh's format, and an all-clear | [companion-lou.md](companion-lou.md) |
+| quieter notifications | the buzzer silent while an app is connected, and in quiet hours | [companion-lou.md](companion-lou.md) |
 | position privacy | the shared position rounded to a square of 100 m, 500 m or 1 km | [companion-lou.md](companion-lou.md) |
 | blocked senders | chat messages from up to 8 senders are thrown away | [companion-lou.md](companion-lou.md) |
 | two copies | the key and the settings each have a second copy | below |

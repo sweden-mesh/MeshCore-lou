@@ -915,6 +915,7 @@ void UITask::showAlert(const char* text, int duration_millis) {
 }
 
 void UITask::notify(UIEventType t) {
+  if (lou_notify_silenced && lou_notify_silenced()) return;   // lou: quiet.app, quiet.hours
 #if defined(PIN_BUZZER)
 switch(t){
   case UIEventType::contactMessage:

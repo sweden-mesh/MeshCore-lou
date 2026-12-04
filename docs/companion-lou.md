@@ -32,6 +32,7 @@ Any other companion answers `Unknown command`. (The firmware's version is the st
 | `power` | `power`, `power off\|recommended\|extreme`, `set power.<switch> on\|off`, `set power.rx off\|on\|deep` | [companion-power.md](companion-power.md) |
 | `lowbatt` | `get lowbatt`, `set lowbatt <mV>\|off` | [companion-power.md](companion-power.md) |
 | `sos` | `sos`, `sos <lat>,<lon>`, `sos clear` | below |
+| `quiet` | `get quiet`, `set quiet.app on\|off`, `set quiet.hours off\|HH:MM-HH:MM` | below |
 | `privacy` | `get pos.round`, `set pos.round off\|100\|500\|1000` | below |
 | `block` | `block`, `block key <hex>`, `block name <name>`, `block del <n>`, `block clear` | below |
 | `region` | none: the stock default-scope frames (`CMD_SET_DEFAULT_FLOOD_SCOPE` with the name `<auto>` to learn, a name to pin, empty to switch off) | [auto-scope-guide.md](auto-scope-guide.md) |
@@ -50,6 +51,22 @@ Later releases add words. An app written for lou-22 shows nothing for a word it 
 5. Show `held` when it is not `-`: it is the answer to "I switched it on and nothing happened".
 6. Warn about the battery from 200 mV over `lowbatt` (the radio says the voltage in `get lowbatt`
    and in the stock battery frame).
+
+## Quieter notifications
+
+For radios with a buzzer or a vibration motor; the word is in `has` on every lou companion, and
+on a radio with neither the settings do nothing.
+
+| command | does |
+|---|---|
+| `get quiet` | `> app=on hours=22:00-07:00` |
+| `set quiet.app on\|off` | silent while an app is connected: the phone already makes the sound |
+| `set quiet.hours 22:00-07:00\|off` | silent between two times of the local day, also across midnight |
+
+Both are off until switched on. Local time is the radio's clock plus its time zone setting
+(`set tz`), so an app that sets quiet hours should set the time zone too; on a radio whose clock
+was never set there are no quiet hours. Only the sound is held back: the message is kept and
+shown as always. The stock mute is untouched and wins: a muted buzzer is silent whatever these say.
 
 ## An alarm on `#sos`
 

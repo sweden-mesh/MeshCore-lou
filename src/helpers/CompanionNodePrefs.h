@@ -57,6 +57,9 @@ public:
   uint16_t lou_power = 0;          // power saving switches, helpers/CompanionPower.h (0: the owner chose nothing)
   uint16_t lou_lowbatt = 3300;     // mV under which the radio powers itself off, helpers/LowBattery.h (0: never)
   uint16_t lou_pos_round = 0;      // metres the shared position is rounded to, helpers/PositionRounding.h (0: exact)
+  uint8_t lou_quiet_app = 0;       // 1: the buzzer is silent while an app is connected, helpers/QuietNotify.h
+  uint16_t lou_quiet_from = 0xFFFF;   // quiet hours, minutes after local midnight (0xFFFF: off)
+  uint16_t lou_quiet_to = 0xFFFF;
   float tz_offset = 0;
   float adc_multiplier = 0;   // battery ADC multiplier, 0 = board default
 #ifdef ENABLE_WIFI_INTERFACE
@@ -232,6 +235,9 @@ private:
       def("lou_pwr", _parent->lou_power);
       def("lou_lowbatt", _parent->lou_lowbatt);
       def("lou_pos_round", _parent->lou_pos_round);
+      def("lou_quiet_app", _parent->lou_quiet_app);
+      def("lou_quiet_from", _parent->lou_quiet_from);
+      def("lou_quiet_to", _parent->lou_quiet_to);
       def("pin", _parent->ble_pin);
       def("ble_name", _parent->ble_name, sizeof(_parent->ble_name));
       def("buzz_q", _parent->buzzer_quiet);

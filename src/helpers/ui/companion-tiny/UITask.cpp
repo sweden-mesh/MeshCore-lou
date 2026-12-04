@@ -1,5 +1,6 @@
 #include "UITask.h"
 #include <helpers/TxtDataHelpers.h>
+#include <helpers/LouCompanion.h>
 #include "target.h"
 #include "u8g2_icons.h"
 
@@ -503,6 +504,7 @@ void UITask::showAlert(const char* text, int duration_millis) {
 }
 
 void UITask::notify(UIEventType t) {
+  if (lou_notify_silenced && lou_notify_silenced()) return;   // lou: quiet.app, quiet.hours
 #if defined(PIN_BUZZER)
 switch(t){
   case UIEventType::contactMessage:

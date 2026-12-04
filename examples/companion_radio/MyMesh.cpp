@@ -2298,7 +2298,7 @@ bool MyMesh::handleCommand(const char* command, uint32_t sender_timestamp, char*
     status.region_state = _prefs.default_scope_auto;
     status.region_named = _prefs.default_scope_name[0] != 0;
     status.lowbatt_mv = _prefs.lou_lowbatt;
-    status.has = "power,lowbatt,region,block,privacy,sos"
+    status.has = "power,lowbatt,region,block,privacy,sos,quiet"
   #ifdef ENABLE_USB_INTERFACE
       ",usb"
   #endif
@@ -2357,6 +2357,39 @@ bool MyMesh::handleCommand(const char* command, uint32_t sender_timestamp, char*
     } else {
       limiter.sent(now);
       sprintf(reply, "> sent: %s", text);
+    }
+    return true;
+  }
+
+  // lou: quieter notifications (helpers/QuietNotify.h). `get quiet`, `set quiet.app on|off`,
+  // `set quiet.hours off|HH:MM-HH:MM` (local time, by the tz setting).
+  if (strcmp(command, "get quiet") == 0) {
+    QuietSettings s = { _prefs.lou_quiet_app != 0, _prefs.lou_quiet_from, _prefs.lou_quiet_to };
+    strcpy(reply, "> ");
+    quietFormat(s, reply + 2, 60);
+    return true;
+  }
+  if (memcmp(command, "set quiet.app ", 14) == 0) {
+    const char* value = &command[14];
+    if (strcmp(value, "on") != 0 && strcmp(value, "off") != 0) {
+      strcpy(reply, "Error, use on or off");
+    } else {
+      _prefs.lou_quiet_app = value[1] == 'n';
+      savePrefs();
+      sprintf(reply, "> %s", value);
+    }
+    return true;
+  }
+  if (memcmp(command, "set quiet.hours ", 16) == 0) {
+    const char* value = &command[16];
+    uint16_t from = QUIET_NO_TIME, to = QUIET_NO_TIME;
+    if (strcmp(value, "off") != 0 && !quietParseHours(value, &from, &to)) {
+      strcpy(reply, "Error, use off or HH:MM-HH:MM");
+    } else {
+      _prefs.lou_quiet_from = from;
+      _prefs.lou_quiet_to = to;
+      savePrefs();
+      sprintf(reply, "> %s", value);
     }
     return true;
   }
@@ -3043,6 +3076,13 @@ void MyMesh::saveBlocked() {
   file.close();
 }
 
+bool (*lou_notify_silenced)() = NULL;
+
+bool MyMesh::notifySilencedNow() {
+  QuietSettings s = { _prefs.lou_quiet_app != 0, _prefs.lou_quiet_from, _prefs.lou_quiet_to };
+  return notifySilenced(s, _serial->isConnected(), quietLocalMinute(getRTCClock()->getCurrentTime(), _prefs.tz_offset));
+}
+
 void (*lou_before_power_off)() = NULL;
 
 // One write per power-off: the newest waiting messages, as many as the file may hold.
@@ -3085,6 +3125,7 @@ void MyMesh::loadWaitingMessages() {
     _store->removeFile(WAITING_FILE_NAME);
   }
   lou_before_power_off = []() { the_mesh.saveWaitingMessages(); };
+  lou_notify_silenced = []() { return the_mesh.notifySilencedNow(); };
 }
 
 void MyMesh::checkLowBattery() {
