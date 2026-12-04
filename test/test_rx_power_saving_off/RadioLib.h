@@ -14,6 +14,7 @@ using std::max;
 using std::min;
 
 #define RADIOLIB_ERR_NONE                   0
+#define RADIOLIB_ERR_LORA_HEADER_DAMAGED  (-24)
 #define RADIOLIB_ERR_UNSUPPORTED          (-31)
 #define RADIOLIB_LORA_DETECTED           (-701)
 #define RADIOLIB_CHANNEL_FREE            (-702)

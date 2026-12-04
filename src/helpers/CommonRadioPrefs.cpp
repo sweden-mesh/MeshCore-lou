@@ -2,6 +2,23 @@
 #include "TxtDataHelpers.h"
 #include "Utils.h"
 #include "target.h"
+#include <ctype.h>
+
+namespace {
+
+// strtof() and atof() also read "nan" and "inf". A NaN cannot be refused by a
+// range check: no ordered comparison is true for it, and under -ffast-math,
+// which nRF52 builds use, the compiler may assume it never occurs and fold any
+// test on the parsed value away. So the text is checked before it is parsed:
+// after optional white space and sign, a number starts with a digit or a '.'.
+bool looksLikeANumber(const char* s) {
+  while (isspace((unsigned char)*s)) s++;
+  if (*s == '+' || *s == '-') s++;
+  return isdigit((unsigned char)*s) || *s == '.';
+}
+
+}  // namespace
+
 #ifdef RX_POWERSAVING
 #include "radiolib/RXPowerSavingCLI.h"
 
@@ -29,7 +46,8 @@ bool CommonRadioPrefs::isRxPowerSavingCalibrationActive() const {
 }
 
 // `get radio.rxps`, `set radio.rxps ...`: the names and replies of PowerSaving 18.
-static bool handleRxPowerSavingCommand(CommonRadioPrefs* prefs, RxPowerSavingConfig* config,
+// [changed] is set when a setting was written, for the caller to mark the prefs unsaved.
+static bool handleRxPowerSavingCommand(bool& changed, RxPowerSavingConfig* config,
                                        uint8_t sf, float bw, const char* command, char* reply) {
   if (strncmp(command, "get radio.rxps", 14) == 0 && (command[14] == 0 || command[14] == ' ')) {
     const char* suffix = command + 14;
@@ -44,7 +62,7 @@ static bool handleRxPowerSavingCommand(CommonRadioPrefs* prefs, RxPowerSavingCon
   }
   if (strncmp(command, "set radio.rxps ", 15) == 0) {
     if (!config) { strcpy(reply, "Error: unsupported"); return true; }
-    if (RXPowerSavingCLI::set(command + 15, sf, bw, config, rxpsControl(), reply, 160)) prefs->markDirty();
+    if (RXPowerSavingCLI::set(command + 15, sf, bw, config, rxpsControl(), reply, 160)) changed = true;
     return true;
   }
   return false;
@@ -78,8 +96,12 @@ bool CommonRadioPrefs::setByKey(const char* key, const char* value) {
 
 bool CommonRadioPrefs::handleCommand(const char* command, uint32_t sender_timestamp, char* reply) {
 #ifdef RX_POWERSAVING
-  if (handleRxPowerSavingCommand(this, getRxPowerSavingConfig(), _active_sf ? _active_sf : getSpreadFactor(),
-                                 _active_sf ? _active_bw : getBandwidth(), command, reply)) return true;
+  bool rxps_changed = false;
+  if (handleRxPowerSavingCommand(rxps_changed, getRxPowerSavingConfig(), _active_sf ? _active_sf : getSpreadFactor(),
+                                 _active_sf ? _active_bw : getBandwidth(), command, reply)) {
+    if (rxps_changed) markDirty();
+    return true;
+  }
 #endif
   if (strcmp(command, "get radio") == 0) {
     char freq[16], bw[16];
@@ -132,7 +154,7 @@ bool CommonRadioPrefs::handleCommand(const char* command, uint32_t sender_timest
   if (memcmp(command, "set af ", 7) == 0) {
     char* end;
     float af = strtof(&command[7], &end);
-    if (end == &command[7] || af < 0 || af > 9) {
+    if (end == &command[7] || !looksLikeANumber(&command[7]) || af < 0 || af > 9) {
       strcpy(reply, "ERROR: af must be 0-9");
     } else {
       setAirtimeFactor(af);
@@ -150,7 +172,7 @@ bool CommonRadioPrefs::handleCommand(const char* command, uint32_t sender_timest
   }
   if (memcmp(command, "set dutycycle ", 14) == 0) {
     float dc = atof(&command[14]);
-    if (dc < 1 || dc > 100) {
+    if (!looksLikeANumber(&command[14]) || dc < 1 || dc > 100) {
       strcpy(reply, "ERROR: dutycycle must be 1-100");
     } else {
       setAirtimeFactor((100.0f / dc) - 1.0f);

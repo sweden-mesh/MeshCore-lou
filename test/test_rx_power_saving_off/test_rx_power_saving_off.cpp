@@ -281,6 +281,7 @@ public:
 
 // A MeshCore 1.18 repeater's /prefs.json, as that firmware writes it (its NodePrefs, saved).
 #include "stock_118_prefs.h"
+#include "stock_119_prefs.h"
 
 }  // namespace
 
@@ -308,11 +309,11 @@ TEST(RxPowerSavingPrefs, PowerSaving18sKeysLoad) {
   EXPECT_EQ(32, prefs.rxps.preamble);
 }
 
-// What this image writes is 1.18's file plus five keys in the radio object, and a stock
+// What this image writes is 1.19's file plus five keys in the radio object, and a stock
 // reader skips keys it does not know: the rest of what it reads back is the same.
 TEST(RxPowerSavingPrefs, OurFileIsAStockFilePlusFiveRadioKeys) {
   NodePrefs prefs;
-  Replay in(STOCK_118);
+  Replay in(STOCK_119);
   ASSERT_TRUE(prefs.loadSerial(in));
   Capture out;
   ASSERT_TRUE(prefs.saveSerial(out));
@@ -323,7 +324,7 @@ TEST(RxPowerSavingPrefs, OurFileIsAStockFilePlusFiveRadioKeys) {
     ASSERT_NE(std::string::npos, at) << k;
     without.erase(at, strlen(k));
   }
-  EXPECT_EQ(STOCK_118, without);
+  EXPECT_EQ(STOCK_119, without);
 
   NodePrefs again;
   Replay back(out.text());
