@@ -21,6 +21,7 @@
 #define BLE_PACE_BURST_GAP_MS   2000   // frames further apart than this are no burst
 #define BLE_PACE_BURST_FRAMES   3
 #define BLE_PACE_ADV_MS         200    // advertising while no phone is connected (stock: 20 to 40 ms)
+#define BLE_PACE_ADV_IDLE_MS    1000   // ... and while nobody has been connected for a while (the idle switch)
 
 // What the phone is asked for. Intervals in units of 1.25 ms, the timeout in units of 10 ms.
 struct BleConnAsk {

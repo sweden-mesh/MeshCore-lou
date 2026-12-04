@@ -259,6 +259,12 @@ bool RadioLibWrapper::isSendComplete() {
   return false;
 }
 
+void RadioLibWrapper::noteIrqLine(bool line_high) {
+  if (!line_high) return;
+  uint8_t now = state;
+  if (now == STATE_RX || now == STATE_TX_WAIT) state |= STATE_INT_READY;
+}
+
 void RadioLibWrapper::onSendFinished() {
   _radio->finishTransmit();
   _board->onAfterTransmit();

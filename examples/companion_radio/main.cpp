@@ -356,7 +356,23 @@ static void loopDuringDisplayRefresh() {
 }
 #endif
 
+#ifdef LOU_COMPANION
+  #include <helpers/IdleSleep.h>
+  static IdleSleep idle_sleep;
+  static bool serial_byte_seen = false;
+#endif
+
 void loop() {
+#ifdef LOU_COMPANION
+  // lou: before the radio is served. A byte waiting on the serial port ends the idle sleep, and
+  // a chip that may have slept looks at the radio's IRQ line by level: it did not see its edge.
+  #if defined(ENABLE_USB_INTERFACE)
+  if (Serial.available() > 0) serial_byte_seen = true;
+  #endif
+  #if defined(ESP32) && defined(P_LORA_DIO_1) && defined(WRAPPER_CLASS)
+  if (companion_power.lightSleeping()) radio_driver.noteIrqLine(digitalRead(P_LORA_DIO_1) == HIGH);
+  #endif
+#endif
   loopCore();
 #ifdef DISPLAY_CLASS
   ui_task.loop();
@@ -382,15 +398,23 @@ void loop() {
     bool wifi_on = false;
   #endif
     bool repeating = the_mesh.getNodePrefs()->isRepeatEn();
+    bool nobody = idle_sleep.update(millis(), interface_manager.isConnected(), serial_byte_seen);
+    serial_byte_seen = false;
+    bool gps_fixing = false;
+  #if ENV_INCLUDE_GPS == 1
+    if (sensors.getLocationProvider() != NULL) gps_fixing = sensors.getLocationProvider()->isActive();
+  #endif
   #if defined(ESP32)
-    companion_power.loop(the_mesh.getNodePrefs()->lou_power, wifi_on, repeating,
+    companion_power.loop(the_mesh.getNodePrefs()->lou_power, wifi_on, repeating, gps_fixing, nobody,
                          !the_mesh.hasPendingWork() && !interface_manager.isWriteBusy());
     uint16_t in_force = companion_power.inForce();
     #if defined(BLE_PIN_CODE)
     bluetooth_interface.setLinkTuning((in_force & POWER_SW_BLE_TUNE) != 0);
+    bluetooth_interface.setAdvertisingIdle(companion_power.idleNow());
     #endif
   #else
-    PowerConditions power_now = { wifi_on, repeating, false };
+    PowerConditions power_now = { wifi_on, repeating, false, gps_fixing };
+    (void)nobody;   // on this chip idle has nothing to give up yet
     uint16_t in_force = powerInForce(the_mesh.getNodePrefs()->lou_power, POWER_FAMILY_HERE, power_now);
   #endif
     the_mesh.applyPowerRx(powerRxLevel(in_force));

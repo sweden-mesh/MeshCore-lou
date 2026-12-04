@@ -5,8 +5,8 @@ is the reference for the console commands; an app sends them over the companion 
 frame (`CMD_RUN_CLI_COMMAND`, protocol 14 and later).
 
 **State of the work:** the settings, the profiles and the commands are in, and the ESP32 switches
-`cpu`, `ble.sleep`, `light` and `ble.tune` drive the chip, `rx` the radio, `gps` the GPS and
-`lna.off` the receive amplifier. `idle` is stored and shown and changes nothing yet.
+every switch does its work on ESP32 boards. On nRF52 boards `idle` changes nothing yet (the chip
+already sleeps by itself; its slower advertising is still to do).
 
 ## Commands
 
@@ -92,6 +92,30 @@ is the same as `set radio.fem.rxgain off` and is stored. If the switch found the
 remembers that and turns it back on when it is no longer in force; an amplifier the owner had off
 stays off. Range is shorter with the amplifier off. While the switch is in force, switching the
 amplifier on by hand lasts two seconds. Other boards are asked once and left alone.
+
+## `idle`: what is given up while nobody is connected
+
+Idle begins when no app has been connected for 60 seconds, and ends at once when a phone connects,
+a frame arrives on any connection, or a byte arrives on the serial port (which then holds it off
+for 60 seconds, so a PC app's second try is answered). While idle, on an ESP32:
+
+- Bluetooth advertises once a second, so a phone needs a moment longer to find the radio;
+- a board with a USB bridge (Heltec V3) sleeps between events too, which `light` alone does not
+  allow there, and a serial byte wakes it;
+- the main loop rests 50 ms between turns instead of 10.
+
+Bluetooth is never switched off and the LoRa radio is not touched: messages keep arriving and
+wait in the queue. A GPS that is taking a fix holds light sleep and idle off, as a PC on the USB
+port does: light sleep would lose the GPS's bytes.
+
+## Light sleep and the radio's interrupt
+
+MeshCore learns of a packet from an edge on the radio's IRQ line, and an ESP32 in light sleep does
+not see an edge. So while `light` or `idle` may have put the chip to sleep, the main loop looks at
+the line's level at the start of every turn and notes the interrupt the edge would have given
+(`RadioLibWrapper::noteIrqLine`): only while one is waited for and none is noted, so nothing is
+seen twice. The chip wakes by its own timer at least every 10 ms (50 ms when idle), which is how
+long a packet can wait. A board with no known IRQ line (`P_LORA_DIO_1`) gets no light sleep.
 
 ## ESP32: what the chip needs
 

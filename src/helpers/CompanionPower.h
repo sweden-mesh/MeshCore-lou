@@ -99,17 +99,18 @@ static inline PowerProfile powerProfileOf(uint16_t stored, PowerFamily family) {
 // What the hardware is driven by right now. Wi-Fi draws far more than everything here saves and
 // cannot sleep: while it is on, nothing is in force. A companion that repeats for others must
 // hear everything: no RX sleep. A PC on the USB port holds light sleep and the idle sleep off
-// (light sleep cuts the USB link).
+// (light sleep cuts the USB link), and so does a GPS that is taking a fix.
 struct PowerConditions {
   bool wifi_active;
   bool repeating;
   bool usb_host;
+  bool gps_fixing;   // the GPS is powered and read over a serial port, which light sleep would starve
 };
 static inline uint16_t powerInForce(uint16_t stored, PowerFamily family, const PowerConditions& now) {
   if (now.wifi_active) return 0;
   uint16_t word = powerSwitches(stored, family);
   if (now.repeating) word = powerWithRx(word, POWER_RX_OFF);
-  if (now.usb_host) word &= (uint16_t)~(POWER_SW_LIGHT | POWER_SW_IDLE);
+  if (now.usb_host || now.gps_fixing) word &= (uint16_t)~(POWER_SW_LIGHT | POWER_SW_IDLE);
   return word;
 }
 static inline bool powerSuspended(uint16_t stored, PowerFamily family, const PowerConditions& now) {
@@ -175,22 +176,32 @@ struct PowerEsp32Plan {
   bool light_sleep;
   bool bt_modem_sleep;
   bool yield_when_idle;   // the loop must block for the idle task, or neither scaling nor sleep happens
+  uint16_t rest_ms;       // how long the loop rests when it has nothing to do
+  bool uart_wakeup;       // light sleep on a board with a USB bridge: a serial byte must wake it
 };
+#define POWER_REST_MS       10
+#define POWER_REST_IDLE_MS  50
 #define POWER_ESP32_MAX_MHZ 80
 #define POWER_ESP32_MIN_MHZ 10
-static inline PowerEsp32Plan powerEsp32Plan(uint16_t in_force, bool hw_usb_cdc, uint16_t base_mhz) {
+// [idle_now]: nobody has been connected for a while (helpers/IdleSleep.h). Then, with the idle
+// switch in force, a board with a USB bridge may sleep too: all it can lose is the first bytes of
+// a PC's first frame, and the byte wakes it.
+static inline PowerEsp32Plan powerEsp32Plan(uint16_t in_force, bool hw_usb_cdc, uint16_t base_mhz, bool idle_now = false) {
   PowerEsp32Plan plan;
   bool cpu = (in_force & POWER_SW_CPU) != 0;
   plan.max_mhz = cpu && base_mhz > POWER_ESP32_MAX_MHZ ? POWER_ESP32_MAX_MHZ : base_mhz;
   plan.min_mhz = cpu && base_mhz > POWER_ESP32_MIN_MHZ ? POWER_ESP32_MIN_MHZ : base_mhz;
-  plan.light_sleep = (in_force & POWER_SW_LIGHT) != 0 && hw_usb_cdc;
+  bool idle_sleep = idle_now && (in_force & POWER_SW_IDLE) != 0;
+  plan.light_sleep = ((in_force & POWER_SW_LIGHT) != 0 && hw_usb_cdc) || idle_sleep;
+  plan.uart_wakeup = plan.light_sleep && !hw_usb_cdc;
+  plan.rest_ms = idle_sleep ? POWER_REST_IDLE_MS : POWER_REST_MS;
   plan.bt_modem_sleep = (in_force & POWER_SW_BLE_SLEEP) != 0;
   plan.yield_when_idle = cpu || plan.light_sleep;
   return plan;
 }
 static inline bool powerEsp32PlanSame(const PowerEsp32Plan& a, const PowerEsp32Plan& b) {
   return a.max_mhz == b.max_mhz && a.min_mhz == b.min_mhz && a.light_sleep == b.light_sleep &&
-         a.bt_modem_sleep == b.bt_modem_sleep;
+         a.bt_modem_sleep == b.bt_modem_sleep && a.uart_wakeup == b.uart_wakeup;
 }
 
 // --- the console's words -------------------------------------------------------------------

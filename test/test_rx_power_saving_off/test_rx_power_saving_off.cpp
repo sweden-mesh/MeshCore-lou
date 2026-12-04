@@ -138,6 +138,100 @@ TEST(RxPowerSavingOff, ARadioThatCannotDutyCycleIsDrivenTheSame) {
   EXPECT_EQ(plainDay(), radio.log);
 }
 
+// The radio's interrupt taken from the level of its line, for a processor that slept through the
+// edge (the companion's light sleep). What the edge would have done, and never twice.
+struct Listening {
+  PhysicalLayer radio;
+  HostBoard board;
+  HostWrapper w;
+  uint8_t buf[256];
+  Listening() : w(radio, board) {
+    w.begin();
+    w.recvRaw(buf, sizeof(buf));   // starts listening
+    radio.log.clear();
+  }
+  int count(const std::string& call) {
+    int n = 0;
+    for (const auto& line : radio.log) if (line.rfind(call, 0) == 0) n++;
+    return n;
+  }
+};
+
+TEST(IrqLine, AHighLineWhileListeningIsAPacketToRead) {
+  Listening l;
+  l.w.noteIrqLine(true);
+  EXPECT_EQ(20, l.w.recvRaw(l.buf, sizeof(l.buf)));
+  EXPECT_EQ(1, l.count("readData"));
+}
+
+TEST(IrqLine, ALowLineIsNothing) {
+  Listening l;
+  l.w.noteIrqLine(false);
+  EXPECT_EQ(0, l.w.recvRaw(l.buf, sizeof(l.buf)));
+  EXPECT_EQ(0, l.count("readData"));
+}
+
+TEST(IrqLine, AnEdgeThatWasSeenAndAHighLineAreOnePacket) {
+  Listening l;
+  l.w.fireInterrupt();
+  l.w.noteIrqLine(true);
+  EXPECT_EQ(20, l.w.recvRaw(l.buf, sizeof(l.buf)));
+  l.w.noteIrqLine(false);          // the radio's line falls when the packet is read
+  EXPECT_EQ(0, l.w.recvRaw(l.buf, sizeof(l.buf)));
+  EXPECT_EQ(1, l.count("readData"));
+}
+
+TEST(IrqLine, AHighLineWhileATransmissionIsWaitedForEndsIt) {
+  Listening l;
+  ASSERT_TRUE(l.w.startSendRaw(l.buf, 40));
+  EXPECT_FALSE(l.w.isSendComplete());
+  l.w.noteIrqLine(true);
+  EXPECT_TRUE(l.w.isSendComplete());
+  // Between "it is complete" and the clean-up the line is still high: that is not a second end,
+  // and not a packet.
+  l.w.noteIrqLine(true);
+  EXPECT_FALSE(l.w.isSendComplete());
+  l.w.onSendFinished();
+  EXPECT_EQ(1, l.count("finishTransmit"));
+  EXPECT_EQ(0, l.count("readData"));
+}
+
+TEST(IrqLine, AHighLineWhileNothingIsWaitedForIsNothing) {
+  PhysicalLayer radio;
+  HostBoard board;
+  HostWrapper w(radio, board);
+  uint8_t buf[256];
+  w.begin();                        // idle: not listening yet
+  w.noteIrqLine(true);
+  radio.log.clear();
+  w.recvRaw(buf, sizeof(buf));      // starts listening, and reads nothing
+  int reads = 0;
+  for (const auto& line : radio.log) if (line.rfind("readData", 0) == 0) reads++;
+  EXPECT_EQ(0, reads);
+}
+
+TEST(IrqLine, WithRxSleepArmedAHighLineIsHandledAsTheEdgeIs) {
+  Listening l;
+  RxPowerSavingConfig on;
+  on.enabled = 1;
+  applyRxPowerSavingConfig(&on, 8, 62.5f, &l.w);
+  l.w.recvRaw(l.buf, sizeof(l.buf));
+  ASSERT_TRUE(l.w.armed());
+  l.radio.log.clear();
+  l.w.noteIrqLine(true);
+  int by_line = l.w.recvRaw(l.buf, sizeof(l.buf));
+  std::vector<std::string> line_log = l.radio.log;
+
+  Listening e;
+  applyRxPowerSavingConfig(&on, 8, 62.5f, &e.w);
+  e.w.recvRaw(e.buf, sizeof(e.buf));
+  e.radio.log.clear();
+  e.w.fireInterrupt();
+  int by_edge = e.w.recvRaw(e.buf, sizeof(e.buf));
+  EXPECT_EQ(by_edge, by_line);
+  EXPECT_EQ(e.radio.log, line_log) << "the same calls to the radio, in the same order";
+}
+
 TEST(RxPowerSavingOff, AHoldWithItOffChangesNothing) {
   PhysicalLayer radio;
   HostBoard board;

@@ -2,6 +2,8 @@
 #include "CompanionPowerEsp32.h"
 #include "esp_pm.h"
 #include "esp_err.h"
+#include "esp_sleep.h"
+#include "driver/uart.h"
 #if defined(BLE_PIN_CODE) && !CONFIG_IDF_TARGET_ESP32C6
   #include "esp_bt.h"
 #endif
@@ -57,22 +59,36 @@ void CompanionPowerEsp32::apply(const PowerEsp32Plan& plan) {
     config.light_sleep_enable = plan.light_sleep;
     if (esp_pm_configure(&config) != ESP_OK) _supported = false;
   }
+  // A board with a USB bridge: its serial port is UART 0, and a byte on it must wake the chip.
+  if (plan.uart_wakeup != _applied.uart_wakeup) {
+    if (plan.uart_wakeup) {
+      uart_set_wakeup_threshold(UART_NUM_0, 3);
+      esp_sleep_enable_uart_wakeup(UART_NUM_0);
+    } else {
+      esp_sleep_disable_wakeup_source(ESP_SLEEP_WAKEUP_UART);
+    }
+  }
   _applied = plan;
 }
 
-void CompanionPowerEsp32::loop(uint16_t stored, bool wifi_active, bool repeating, bool idle) {
+void CompanionPowerEsp32::loop(uint16_t stored, bool wifi_active, bool repeating, bool gps_fixing, bool nobody, bool nothing_waiting) {
   if (!_started) {
     _started = true;
     _base_mhz = (uint16_t)getCpuFrequencyMhz();
     _applied = powerEsp32Plan(0, POWER_HW_USB_CDC, _base_mhz);   // what the board runs as, untouched
   }
-  PowerConditions now = { wifi_active, repeating, usbHost() };
+  PowerConditions now = { wifi_active, repeating, usbHost(), gps_fixing };
   _in_force = powerInForce(stored, POWER_FAMILY_ESP32, now);
+#ifndef P_LORA_DIO_1
+  // No known IRQ line to look at after a sleep: a packet's edge could be lost. No light sleep.
+  _in_force &= (uint16_t)~(POWER_SW_LIGHT | POWER_SW_IDLE);
+#endif
+  _idle_now = nobody && (_in_force & POWER_SW_IDLE) != 0;
   if (!_supported) return;
-  PowerEsp32Plan plan = powerEsp32Plan(_in_force, POWER_HW_USB_CDC, _base_mhz);
+  PowerEsp32Plan plan = powerEsp32Plan(_in_force, POWER_HW_USB_CDC, _base_mhz, nobody);
   if (!powerEsp32PlanSame(plan, _applied)) apply(plan);
   if (_applied.light_sleep || _usb_lock_held) holdLightSleepOff(now.usb_host);
   // Scaling and light sleep happen in the idle task, which runs only while this one blocks.
-  if (_supported && plan.yield_when_idle && idle) vTaskDelay(pdMS_TO_TICKS(10));
+  if (_supported && plan.yield_when_idle && nothing_waiting) vTaskDelay(pdMS_TO_TICKS(plan.rest_ms));
 }
 #endif

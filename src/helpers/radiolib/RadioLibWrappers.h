@@ -110,6 +110,12 @@ public:
   uint32_t getEstAirtimeFor(int len_bytes) override;
   bool startSendRaw(const uint8_t* bytes, int len) override;
   bool isSendComplete() override;
+
+  // lou: the radio's interrupt as a level, for a processor that slept through its edge (an ESP32
+  // in light sleep does not see one). [line_high]: the IRQ line now. Notes the interrupt only
+  // while one is waited for and none is noted, so a packet or a finished transmission is never
+  // seen twice.
+  void noteIrqLine(bool line_high);
   void onSendFinished() override;
   bool isInRecvMode() const override;
   bool isChannelActive();

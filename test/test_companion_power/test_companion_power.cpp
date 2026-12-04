@@ -338,6 +338,45 @@ TEST(PowerEsp32, APlanIsAppliedOnlyWhenItChanges) {
   EXPECT_FALSE(powerEsp32PlanSame(a, powerEsp32Plan(0, true, 240)));
 }
 
+TEST(PowerInForce, AGpsTakingAFixHoldsTheSleepsOffLikeAPc) {
+  uint16_t stored = powerProfileWord(POWER_EXTREME, POWER_FAMILY_ESP32) | POWER_CHOSEN;
+  PowerConditions fixing = { false, false, false, true };
+  uint16_t now = powerInForce(stored, POWER_FAMILY_ESP32, fixing);
+  EXPECT_EQ(0, now & (POWER_SW_LIGHT | POWER_SW_IDLE));
+  EXPECT_TRUE(now & POWER_SW_CPU) << "the rest stays";
+  EXPECT_TRUE(now & POWER_SW_GPS);
+}
+
+TEST(PowerEsp32Idle, WithNobodyConnectedABoardWithAUsbBridgeSleepsToo) {
+  PowerEsp32Plan p = powerEsp32Plan(POWER_SW_IDLE, false, 80, true);
+  EXPECT_TRUE(p.light_sleep);
+  EXPECT_TRUE(p.uart_wakeup) << "a serial byte must wake it";
+  EXPECT_TRUE(p.yield_when_idle);
+  EXPECT_EQ(POWER_REST_IDLE_MS, p.rest_ms);
+}
+
+TEST(PowerEsp32Idle, NotWhileSomebodyIsConnectedAndNotWithoutTheSwitch) {
+  PowerEsp32Plan connected = powerEsp32Plan(POWER_SW_IDLE, false, 80, false);
+  EXPECT_FALSE(connected.light_sleep);
+  EXPECT_FALSE(connected.uart_wakeup);
+  EXPECT_EQ(POWER_REST_MS, connected.rest_ms);
+  PowerEsp32Plan no_switch = powerEsp32Plan(POWER_SW_CPU, false, 80, true);
+  EXPECT_FALSE(no_switch.light_sleep);
+  EXPECT_EQ(POWER_REST_MS, no_switch.rest_ms);
+}
+
+TEST(PowerEsp32Idle, OnABoardWhoseUsbIsTheChipsOwnNoUartWakeupIsNeeded) {
+  PowerEsp32Plan p = powerEsp32Plan(POWER_SW_IDLE, true, 80, true);
+  EXPECT_TRUE(p.light_sleep) << "idle alone, without the light switch, also sleeps";
+  EXPECT_FALSE(p.uart_wakeup);
+  EXPECT_FALSE(powerEsp32Plan(POWER_SW_LIGHT, true, 80, false).uart_wakeup);
+}
+
+TEST(PowerEsp32Idle, GoingIdleIsAChangeToApply) {
+  PowerEsp32Plan before = powerEsp32Plan(POWER_SW_IDLE, false, 80, false), after = powerEsp32Plan(POWER_SW_IDLE, false, 80, true);
+  EXPECT_FALSE(powerEsp32PlanSame(before, after));
+}
+
 int main(int argc, char** argv) {
   ::testing::InitGoogleTest(&argc, argv);
   return RUN_ALL_TESTS();

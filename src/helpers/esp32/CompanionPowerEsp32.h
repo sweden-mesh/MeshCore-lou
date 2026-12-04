@@ -23,12 +23,21 @@ class CompanionPowerEsp32 {
 public:
   // A PC is on the chip's own USB port, or was within the last five seconds.
   bool usbHost();
-  // Call from loop(). [idle]: the mesh and the app link have nothing waiting.
-  void loop(uint16_t stored, bool wifi_active, bool repeating, bool idle);
+  // Call from loop(). [gps_fixing]: the GPS is powered and being read. [nobody]: no app has been
+  // connected for a while (IdleSleep). [nothing_waiting]: the mesh and the app link have nothing
+  // to do this turn.
+  void loop(uint16_t stored, bool wifi_active, bool repeating, bool gps_fixing, bool nobody, bool nothing_waiting);
+  // The chip may be in light sleep between loop turns: the caller then looks at the radio's IRQ
+  // line by level every turn (RadioLibWrapper::noteIrqLine), because a sleeping chip does not see
+  // its edge.
+  bool lightSleeping() const { return _supported && _started && _applied.light_sleep; }
+  // Nobody is connected and the idle switch is in force.
+  bool idleNow() const { return _idle_now; }
   // False once the core refused: this build cannot scale the processor or sleep.
   bool supported() const { return _supported; }
   // The switches in force after the last loop().
   uint16_t inForce() const { return _in_force; }
 private:
   uint16_t _in_force = 0;
+  bool _idle_now = false;
 };

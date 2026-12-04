@@ -41,6 +41,8 @@ class SerialBLEInterface : public BaseSerialInterface, BLESecurityCallbacks, BLE
   // lou: the `ble.tune` power switch (helpers/BleLinkPace.h decides, this asks the phone).
   BleLinkPace _pace;
   bool _tune = false;
+  bool _adv_idle = false;
+  void applyAdvertising();
   uint8_t _peer_bda[6] = {};
   void askPace(bool fast);
 #endif
@@ -66,6 +68,8 @@ public:
 #ifdef LOU_COMPANION
   // Slow link while idle, fast while the app syncs, and slower advertising. Off: as MeshCore.
   void setLinkTuning(bool on);
+  // Nobody has been connected for a while and the idle switch is in force: advertise once a second.
+  void setAdvertisingIdle(bool idle);
 #endif
 
   SerialBLEInterface() {

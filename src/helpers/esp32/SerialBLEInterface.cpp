@@ -273,12 +273,32 @@ void SerialBLEInterface::askPace(bool fast) {
 void SerialBLEInterface::setLinkTuning(bool on) {
   if (on == _tune || pServer == NULL) return;
   _tune = on;
-  // Advertising: used from the next time it starts. 0x20 to 0x40 are the Bluetooth library's own.
-  uint16_t slow = blePaceUnits(BLE_PACE_ADV_MS, 625);
-  pServer->getAdvertising()->setMinInterval(on ? slow : 0x20);
-  pServer->getAdvertising()->setMaxInterval(on ? slow : 0x40);
+  applyAdvertising();
   // Switched while a phone is linked: the pace it is at now, or the quick link when switched off.
   if (_pace.linked()) askPace(on ? _pace.fast() : true);
+}
+#endif
+
+#ifdef LOU_COMPANION
+void SerialBLEInterface::setAdvertisingIdle(bool idle) {
+  if (idle == _adv_idle || pServer == NULL) return;
+  _adv_idle = idle;
+  applyAdvertising();
+}
+
+// How often the radio advertises while no phone is linked: once a second when idle, every 200 ms
+// with link tuning, else the Bluetooth library's own 20 to 40 ms. Advertising that is running is
+// started again, or the new interval would wait for the next phone to come and go.
+void SerialBLEInterface::applyAdvertising() {
+  uint16_t lo = 0x20, hi = 0x40;
+  if (_adv_idle) lo = hi = blePaceUnits(BLE_PACE_ADV_IDLE_MS, 625);
+  else if (_tune) lo = hi = blePaceUnits(BLE_PACE_ADV_MS, 625);
+  pServer->getAdvertising()->setMinInterval(lo);
+  pServer->getAdvertising()->setMaxInterval(hi);
+  if (_isEnabled && !deviceConnected && adv_restart_time == 0 && pServer->getConnectedCount() == 0) {
+    pServer->getAdvertising()->stop();
+    pServer->getAdvertising()->start();
+  }
 }
 #endif
 
