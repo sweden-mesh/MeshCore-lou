@@ -5,6 +5,11 @@
   #include "SerialTakeover.h"   // one app at a time, the newest takes over
 #endif
 
+// lou: a board library may #define NONE (the Heltec Mesh Solar's meshsolar logger does), which
+// breaks InterfaceType::NONE below; stock 1.19 does not build that companion for this reason.
+#pragma push_macro("NONE")
+#undef NONE
+
 #ifndef MAX_INTERFACES
   // ble, usb, wifi, ethernet
   #define MAX_INTERFACES 4
@@ -242,3 +247,5 @@ public:
   }
 
 };
+
+#pragma pop_macro("NONE")
