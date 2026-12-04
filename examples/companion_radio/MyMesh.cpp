@@ -2779,6 +2779,28 @@ bool MyMesh::hasPendingWork() const {
   return _mgr->getOutboundTotal() > 0 || dirty_contacts_expiry != 0;
 }
 
+void MyMesh::applyPowerLna(bool off_in_force) {
+  // With the switch off and nothing owed, the board is not asked at all.
+  if (_power_lna_none || (!off_in_force && !(_prefs.lou_power & POWER_LNA_RESTORE))) return;
+  uint32_t now = millis();
+  if (_power_lna_checked != 0 && now - _power_lna_checked < 2000) return;
+  _power_lna_checked = now ? now : 1;
+  char reply[64];
+  reply[0] = 0;
+  uint16_t before = _prefs.lou_power;
+  if (!board.handleCommand("get radio.fem.rxgain", 0, reply) || reply[0] != '>') {
+    _power_lna_none = true;                       // no amplifier, or none that can be switched
+    _prefs.lou_power &= (uint16_t)~POWER_LNA_RESTORE;
+  } else {
+    switch (powerLnaStep(off_in_force, strcmp(reply, "> on") == 0, &_prefs.lou_power)) {
+      case POWER_LNA_TURN_OFF: board.handleCommand("set radio.fem.rxgain off", 0, reply); break;
+      case POWER_LNA_TURN_ON: board.handleCommand("set radio.fem.rxgain on", 0, reply); break;
+      default: break;
+    }
+  }
+  if (_prefs.lou_power != before) savePrefs();
+}
+
 void MyMesh::applyPowerRx(uint8_t rx_level) {
   if (rx_level == _power_rx_applied) return;
 #if defined(RX_POWERSAVING) && defined(WRAPPER_CLASS)

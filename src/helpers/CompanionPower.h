@@ -34,6 +34,7 @@ enum PowerProfile : uint8_t { POWER_OFF = 0, POWER_RECOMMENDED = 1, POWER_EXTREM
 #define POWER_RX_OFF        0
 #define POWER_RX_CAUTIOUS   1
 #define POWER_RX_DEEP       2
+#define POWER_LNA_RESTORE   0x0400   // not a switch: lna.off found the amplifier on and owes it back
 #define POWER_CHOSEN        0x8000   // the owner (or an app) set something: the starting state no longer applies
 #define POWER_SWITCH_BITS   (POWER_SW_CPU | POWER_SW_BLE_SLEEP | POWER_SW_BLE_TUNE | POWER_SW_LIGHT | \
                              POWER_SW_IDLE | POWER_SW_GPS | POWER_SW_LNA_OFF)
@@ -134,6 +135,35 @@ static inline PowerRxPlan powerRxPlan(uint8_t rx_level) {
   return plan;
 }
 
+// --- the GPS duty cycle and the receive amplifier ----------------------------------------------
+// Both ride on what MeshCore 1.19 already has (`gps period`, `set radio.fem.rxgain`), and both
+// give the owner's own setting back when the switch goes off.
+
+// The GPS is powered for a fix, then off for this long. The owner's own period is kept when it
+// is longer; a GPS the owner runs continuously (0) is given the switch's period while it is on.
+#define POWER_GPS_PERIOD_SECS 1800
+static inline uint32_t powerGpsPeriod(uint32_t owners_secs, bool gps_switch_in_force) {
+  if (!gps_switch_in_force) return owners_secs;
+  return owners_secs > POWER_GPS_PERIOD_SECS ? owners_secs : POWER_GPS_PERIOD_SECS;
+}
+
+// The amplifier is switched with the board's own command, which also stores the setting. So the
+// switch remembers, in the stored word, that it found the amplifier on (POWER_LNA_RESTORE) and
+// switches it back on when it is no longer in force.
+enum PowerLnaAct : uint8_t { POWER_LNA_LEAVE = 0, POWER_LNA_TURN_OFF = 1, POWER_LNA_TURN_ON = 2 };
+// [amplifier_on]: what the board says now. [stored] is updated; the caller saves it when the
+// return value is not POWER_LNA_LEAVE.
+static inline PowerLnaAct powerLnaStep(bool lna_off_in_force, bool amplifier_on, uint16_t* stored) {
+  if (lna_off_in_force) {
+    if (!amplifier_on) return POWER_LNA_LEAVE;
+    *stored |= POWER_LNA_RESTORE;
+    return POWER_LNA_TURN_OFF;
+  }
+  if (!(*stored & POWER_LNA_RESTORE)) return POWER_LNA_LEAVE;
+  *stored &= (uint16_t)~POWER_LNA_RESTORE;
+  return amplifier_on ? POWER_LNA_LEAVE : POWER_LNA_TURN_ON;
+}
+
 // --- ESP32: what the chip's power management is asked for --------------------------------------
 // From IoTThinks' PowerSaving 18 (PowerSaving.cpp, by Kevin Le): the processor scales between
 // 10 and 80 MHz (Bluetooth needs 80 at its peaks), and automatic light sleep is used only on
@@ -206,7 +236,7 @@ static inline bool powerSetProfile(const char* word, PowerFamily family, uint16_
   else if (strcmp(word, "recommended") == 0) p = POWER_RECOMMENDED;
   else if (strcmp(word, "extreme") == 0) p = POWER_EXTREME;
   else return false;
-  *stored = (uint16_t)(powerProfileWord(p, family) | POWER_CHOSEN);
+  *stored = (uint16_t)(powerProfileWord(p, family) | POWER_CHOSEN | (*stored & POWER_LNA_RESTORE));
   return true;
 }
 
@@ -222,7 +252,7 @@ static inline int powerSetSwitch(const char* name, const char* value, PowerFamil
     else if (strcmp(value, "on") == 0) level = POWER_RX_CAUTIOUS;
     else if (strcmp(value, "deep") == 0) level = POWER_RX_DEEP;
     else return 2;
-    *stored = (uint16_t)(powerWithRx(word, level) | POWER_CHOSEN);
+    *stored = (uint16_t)(powerWithRx(word, level) | POWER_CHOSEN | (*stored & POWER_LNA_RESTORE));
     return 0;
   }
   for (int i = 0; i < POWER_SWITCH_COUNT; i++) {
@@ -233,7 +263,7 @@ static inline int powerSetSwitch(const char* name, const char* value, PowerFamil
     else if (strcmp(value, "off") == 0) on = false;
     else return 2;
     word = on ? (uint16_t)(word | POWER_SWITCH_NAMES[i].bit) : (uint16_t)(word & ~POWER_SWITCH_NAMES[i].bit);
-    *stored = (uint16_t)(word | POWER_CHOSEN);
+    *stored = (uint16_t)(word | POWER_CHOSEN | (*stored & POWER_LNA_RESTORE));
     return 0;
   }
   return 1;

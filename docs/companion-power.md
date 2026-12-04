@@ -5,8 +5,8 @@ is the reference for the console commands; an app sends them over the companion 
 frame (`CMD_RUN_CLI_COMMAND`, protocol 14 and later).
 
 **State of the work:** the settings, the profiles and the commands are in, and the ESP32 switches
-`cpu`, `ble.sleep`, `light` and `ble.tune` drive the chip, and `rx` the radio. `idle`, `gps` and
-`lna.off` are stored and shown and change nothing yet.
+`cpu`, `ble.sleep`, `light` and `ble.tune` drive the chip, `rx` the radio, `gps` the GPS and
+`lna.off` the receive amplifier. `idle` is stored and shown and changes nothing yet.
 
 ## Commands
 
@@ -78,6 +78,20 @@ While the companion repeats for others the radio does not sleep. The code is the
 IoTThinks' RX power saving (docs/rx-power-saving.md); a companion whose `rx` was never on drives
 its radio exactly as MeshCore does. The repeater's `set radio.rxps` is not the companion's way in:
 the power switch is.
+
+## `gps` and `lna.off`: MeshCore's own settings, held by the switch
+
+`gps`: MeshCore 1.19's `gps period` is how often the GPS is powered for a fix. While the switch is
+in force the period is at least 30 minutes: a GPS the owner runs continuously gets 30 minutes, a
+shorter period is lengthened, a longer one is kept. The owner's own setting is not changed and is
+back the moment the switch is off. Position shared in adverts is then up to half an hour old.
+
+`lna.off`: on the boards whose receive amplifier can be switched (the Heltec V4 family, the T096,
+the Station G3, the Wio Tracker L1 1W), the switch turns it off with the board's own command, which
+is the same as `set radio.fem.rxgain off` and is stored. If the switch found the amplifier on, it
+remembers that and turns it back on when it is no longer in force; an amplifier the owner had off
+stays off. Range is shorter with the amplifier off. While the switch is in force, switching the
+amplifier on by hand lasts two seconds. Other boards are asked once and left alone.
 
 ## ESP32: what the chip needs
 

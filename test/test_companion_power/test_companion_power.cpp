@@ -222,6 +222,73 @@ TEST(PowerRx, TheLevelInForceIsWhatTheRadioGets) {
   EXPECT_FALSE(powerRxPlan(powerRxLevel(powerInForce(extreme, POWER_FAMILY_NRF52, repeating))).enabled) << "a repeating companion hears everything";
 }
 
+TEST(PowerGps, OffIsTheOwnersOwnPeriod) {
+  EXPECT_EQ(0u, powerGpsPeriod(0, false));
+  EXPECT_EQ(120u, powerGpsPeriod(120, false));
+}
+
+TEST(PowerGps, OnGivesAContinuousGpsHalfAnHourBetweenFixes) {
+  EXPECT_EQ(1800u, powerGpsPeriod(0, true));
+}
+
+TEST(PowerGps, OnNeverShortensWhatTheOwnerChose) {
+  EXPECT_EQ(1800u, powerGpsPeriod(600, true)) << "a shorter period is lengthened";
+  EXPECT_EQ(1800u, powerGpsPeriod(1800, true));
+  EXPECT_EQ(7200u, powerGpsPeriod(7200, true)) << "a longer one is kept";
+}
+
+TEST(PowerLna, TheSwitchTurnsAnAmplifierOffAndRemembersThatItWasOn) {
+  uint16_t stored = POWER_CHOSEN | POWER_SW_LNA_OFF;
+  EXPECT_EQ(POWER_LNA_TURN_OFF, powerLnaStep(true, true, &stored));
+  EXPECT_TRUE(stored & POWER_LNA_RESTORE);
+  EXPECT_EQ(POWER_LNA_LEAVE, powerLnaStep(true, false, &stored)) << "it is off now: nothing more to do";
+  EXPECT_TRUE(stored & POWER_LNA_RESTORE);
+}
+
+TEST(PowerLna, AnAmplifierTheOwnerHadOffIsNotOwedBack) {
+  uint16_t stored = POWER_CHOSEN | POWER_SW_LNA_OFF;
+  EXPECT_EQ(POWER_LNA_LEAVE, powerLnaStep(true, false, &stored));
+  EXPECT_FALSE(stored & POWER_LNA_RESTORE);
+  stored &= (uint16_t)~POWER_SW_LNA_OFF;
+  EXPECT_EQ(POWER_LNA_LEAVE, powerLnaStep(false, false, &stored)) << "it stays off when the switch goes off";
+}
+
+TEST(PowerLna, LeavingTheSwitchGivesTheAmplifierBackOnce) {
+  uint16_t stored = POWER_CHOSEN | POWER_LNA_RESTORE;
+  EXPECT_EQ(POWER_LNA_TURN_ON, powerLnaStep(false, false, &stored));
+  EXPECT_FALSE(stored & POWER_LNA_RESTORE);
+  EXPECT_EQ(POWER_LNA_LEAVE, powerLnaStep(false, true, &stored));
+  EXPECT_EQ(POWER_LNA_LEAVE, powerLnaStep(false, false, &stored)) << "the owner may switch it off afterwards";
+}
+
+TEST(PowerLna, AnAmplifierAlreadyBackOnOnlyClearsTheDebt) {
+  uint16_t stored = POWER_CHOSEN | POWER_LNA_RESTORE;
+  EXPECT_EQ(POWER_LNA_LEAVE, powerLnaStep(false, true, &stored));
+  EXPECT_FALSE(stored & POWER_LNA_RESTORE);
+}
+
+TEST(PowerLna, SwitchedOnAgainByHandWhileInForceItGoesOffAgain) {
+  uint16_t stored = POWER_CHOSEN | POWER_SW_LNA_OFF | POWER_LNA_RESTORE;
+  EXPECT_EQ(POWER_LNA_TURN_OFF, powerLnaStep(true, true, &stored));
+}
+
+TEST(PowerLna, AProfileOrASwitchChangeKeepsTheDebt) {
+  uint16_t stored = POWER_CHOSEN | POWER_SW_LNA_OFF | POWER_LNA_RESTORE;
+  ASSERT_TRUE(powerSetProfile("off", POWER_FAMILY_ESP32, &stored));
+  EXPECT_TRUE(stored & POWER_LNA_RESTORE) << "or the amplifier would stay off for good";
+  ASSERT_EQ(0, powerSetSwitch("gps", "on", POWER_FAMILY_ESP32, &stored));
+  EXPECT_TRUE(stored & POWER_LNA_RESTORE);
+  ASSERT_EQ(0, powerSetSwitch("rx", "on", POWER_FAMILY_ESP32, &stored));
+  EXPECT_TRUE(stored & POWER_LNA_RESTORE);
+  EXPECT_EQ(POWER_CUSTOM, powerProfileOf(stored, POWER_FAMILY_ESP32)) << "the debt is no switch and does not change what is shown beyond the switches";
+}
+
+TEST(PowerLna, TheDebtIsNotASwitch) {
+  uint16_t stored = powerProfileWord(POWER_RECOMMENDED, POWER_FAMILY_ESP32) | POWER_CHOSEN | POWER_LNA_RESTORE;
+  EXPECT_EQ(POWER_RECOMMENDED, powerProfileOf(stored, POWER_FAMILY_ESP32));
+  EXPECT_EQ(0, powerSwitches(stored, POWER_FAMILY_ESP32) & POWER_LNA_RESTORE);
+}
+
 TEST(PowerEsp32, NothingInForceLeavesTheChipAsItWas) {
   PowerEsp32Plan p = powerEsp32Plan(0, true, 240);
   EXPECT_EQ(240, p.max_mhz);

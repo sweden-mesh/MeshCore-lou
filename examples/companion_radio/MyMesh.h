@@ -111,6 +111,9 @@ public:
   // lou: radio RX sleep at the level the power switches have in force (helpers/CompanionPower.h).
   // Cheap when nothing changed; asks the radio again after its parameters were set.
   void applyPowerRx(uint8_t rx_level);
+  // lou: the lna.off power switch: the board's amplifier off while it is in force, and back on
+  // afterwards when the switch found it on. A board with no amplifier to switch is never asked twice.
+  void applyPowerLna(bool off_in_force);
   void handleCmdFrame(size_t len);
 
   void enterCLIRescue() override;
@@ -134,6 +137,8 @@ public:
 private:
   uint8_t _power_rx_applied = 0xFF;   // 0xFF: the radio has to be asked (again)
   bool _power_rx_ever = false;        // RX sleep was switched on at least once since start
+  uint32_t _power_lna_checked = 0;    // millis() of the last look at the amplifier
+  bool _power_lna_none = false;       // the board has no amplifier it can switch
 
 protected:
   float getAirtimeBudgetFactor() const override;

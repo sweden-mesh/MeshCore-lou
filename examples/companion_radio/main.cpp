@@ -394,6 +394,21 @@ void loop() {
     uint16_t in_force = powerInForce(the_mesh.getNodePrefs()->lou_power, POWER_FAMILY_HERE, power_now);
   #endif
     the_mesh.applyPowerRx(powerRxLevel(in_force));
+    the_mesh.applyPowerLna((in_force & POWER_SW_LNA_OFF) != 0);
+  #if ENV_INCLUDE_GPS == 1
+    {
+      // The gps switch: MeshCore's own `gps period`, lengthened while the switch is in force and
+      // given back as the owner set it afterwards. Untouched while the switch has never been on.
+      static bool gps_held = false;
+      bool gps_switch = (in_force & POWER_SW_GPS) != 0;
+      LocationProvider* location = sensors.getLocationProvider();
+      if (location != NULL && (gps_switch || gps_held)) {
+        uint32_t want = powerGpsPeriod(the_mesh.getNodePrefs()->gps_period, gps_switch);
+        if (location->getGpsPeriod() != want) location->setGpsPeriod(want);
+        gps_held = gps_switch;
+      }
+    }
+  #endif
   }
 #endif
 
