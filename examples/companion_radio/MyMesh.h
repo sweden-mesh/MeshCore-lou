@@ -80,6 +80,7 @@
 #include <helpers/SosMessage.h>
 #include <helpers/QuietNotify.h>
 #include <helpers/MessageResend.h>
+#include <helpers/RtcBackup.h>
 #if defined(ESP32_PLATFORM) || defined(ESP32)
   #define POWER_FAMILY_HERE POWER_FAMILY_ESP32
 #elif defined(NRF52_PLATFORM)

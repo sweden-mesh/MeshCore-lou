@@ -37,6 +37,18 @@ static inline bool rtcBackupUsable(bool magic_ok, uint32_t time, uint32_t check,
   return time + RTC_BACKUP_BEFORE_BUILD_SECS >= build && time <= build + RTC_BACKUP_AFTER_BUILD_SECS;
 }
 
+// Whether a time can be the present for this image: not after 2050, and not more than ten years
+// after the image was built. For a clock, and for a time a file says something was changed at.
+// Found the same day on the same radio: its clock had been decades ahead since two days, every
+// contact it saved was stamped with that time, and MeshCore sets the clock from the newest
+// contact stamp at every start, so the wrong time came back however the clock was mended.
+#define RTC_PLAUSIBLE_AFTER_BUILD_SECS   (3653UL * 86400UL)
+
+static inline bool rtcTimePlausible(uint32_t time, uint32_t build) {
+  if (time >= RTC_BACKUP_TIME_MAX) return false;
+  return build == 0 || time <= build + RTC_PLAUSIBLE_AFTER_BUILD_SECS;
+}
+
 // The compiler's __DATE__ ("Dec  4 2026") as epoch seconds at that day's midnight UTC, 0 when it
 // cannot be read.
 static inline uint32_t rtcBuildDayEpoch(const char* date) {

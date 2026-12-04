@@ -67,6 +67,21 @@ TEST(RtcBackup, TheCheckWordBelongsToItsTime) {
   EXPECT_FALSE(rtcBackupUsable(true, far, rtcBackupCheckOf(far + 1), BUILD));
 }
 
+TEST(RtcPlausible, ATimeThatCanBeThePresentForThisImage) {
+  EXPECT_TRUE(rtcTimePlausible(NOW, BUILD));
+  EXPECT_TRUE(rtcTimePlausible(BUILD + 9 * 365 * 86400UL, BUILD)) << "an image in use for nine years";
+  EXPECT_FALSE(rtcTimePlausible(BUILD + 11 * 365 * 86400UL, BUILD));
+  EXPECT_TRUE(rtcTimePlausible(1715770351UL, BUILD)) << "the firmware's old default of May 2024 is behind, not impossible";
+  EXPECT_TRUE(rtcTimePlausible(0, BUILD));
+}
+
+TEST(RtcPlausible, TheTimesFoundOnTheHeltecAreNot) {
+  EXPECT_FALSE(rtcTimePlausible(3226452848UL, BUILD)) << "its clock, 2072";
+  EXPECT_FALSE(rtcTimePlausible(RTC_BACKUP_TIME_MAX, BUILD));
+  EXPECT_FALSE(rtcTimePlausible(RTC_BACKUP_TIME_MAX, 0)) << "2050 is the limit whatever the build day";
+  EXPECT_TRUE(rtcTimePlausible(RTC_BACKUP_TIME_MAX - 1, 0)) << "with no build day only that limit holds";
+}
+
 int main(int argc, char** argv) {
   ::testing::InitGoogleTest(&argc, argv);
   return RUN_ALL_TESTS();

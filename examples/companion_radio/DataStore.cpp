@@ -1,4 +1,5 @@
 #include <Arduino.h>
+#include <helpers/RtcBackup.h>
 #include "DataStore.h"
 
 #if defined(EXTRAFS) || defined(QSPIFLASH)
@@ -335,6 +336,10 @@ File file = openRead(_getContactsChannelsFS(), "/contacts3");
         success = success && (file.read((uint8_t *)&c.gps_lon, 4) == 4);
 
         if (!success) break; // EOF
+
+        // lou: a change stamp that cannot be a time (a clock that was once decades ahead) is
+        // taken for no stamp, so an app's "contacts changed since" sees later changes again.
+        if (!rtcTimePlausible(c.lastmod, rtcBuildDayEpoch(__DATE__))) c.lastmod = 0;
 
         c.id = mesh::Identity(pub_key);
         if (!host->onContactLoaded(c)) full = true;

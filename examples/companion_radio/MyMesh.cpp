@@ -1431,7 +1431,9 @@ void MyMesh::handleCmdFrame(size_t len) {
     uint32_t secs;
     memcpy(&secs, &cmd_frame[1], 4);
     uint32_t curr = getRTCClock()->getCurrentTime();
-    if (secs >= curr) {
+    // lou: a clock that cannot be the present may be set back by the app; stock takes only a
+    // later time, which leaves a radio whose clock ran ahead out of reach of its own app.
+    if (secs >= curr || !rtcTimePlausible(curr, rtcBuildDayEpoch(__DATE__))) {
       getRTCClock()->setCurrentTime(secs);
       writeOKFrame();
     } else {

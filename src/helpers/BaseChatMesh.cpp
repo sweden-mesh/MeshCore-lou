@@ -1,4 +1,5 @@
 #include <helpers/BaseChatMesh.h>
+#include <helpers/RtcBackup.h>
 #include <Utils.h>
 #include <helpers/UTF8Helpers.h>
 
@@ -61,8 +62,11 @@ void BaseChatMesh::sendAckTo(const ContactInfo& dest, const uint8_t* ack_hash, u
 
 void BaseChatMesh::bootstrapRTCfromContacts() {
   uint32_t latest = 0;
+  // lou: a stamp that cannot be a time is not followed (helpers/RtcBackup.h). One radio's
+  // contacts were all stamped decades ahead, and its clock went there again at every start.
+  const uint32_t build = rtcBuildDayEpoch(__DATE__);
   for (int i = 0; i < num_contacts; i++) {
-    if (contacts[i].lastmod > latest) {
+    if (contacts[i].lastmod > latest && rtcTimePlausible(contacts[i].lastmod, build)) {
       latest = contacts[i].lastmod;
     }
   }
