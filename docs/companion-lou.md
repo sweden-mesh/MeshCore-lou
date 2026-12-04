@@ -1,0 +1,51 @@
+# A lou companion, for app writers
+
+A lou companion (lou-22 and later) is a MeshCore companion with additions. It speaks the stock
+companion protocol unchanged: an app that knows nothing of lou works as with any companion. What
+lou adds is reached with **console commands sent over the protocol's console frame**
+(`CMD_RUN_CLI_COMMAND`, code 66, protocol version 14 and later; the answer is
+`RESP_CODE_CLI_REPLY`, code 29, as text). No frame was added and none was changed.
+
+## Is this a lou companion?
+
+Send `lou`. A lou companion answers one line of `key=value` words separated by spaces:
+
+    lou=1 chip=esp32 has=power,lowbatt,region,usb,wifi power=recommended pm=1 held=- region=learning lowbatt=3300
+
+Any other companion answers `Unknown command`. (The firmware's version is the stock `ver`.)
+
+| key | values | meaning |
+|---|---|---|
+| `lou` | `1` | the format of this line. A later format only adds keys and `has` words: ignore what you do not know |
+| `chip` | `esp32`, `nrf52`, `other` | the processor family; it decides which power switches exist |
+| `has` | words joined by commas | what this image has. Show a control only for a word you find |
+| `power` | `off`, `recommended`, `extreme`, `custom` | the power profile; `custom` when the switches match none |
+| `pm` | `0`, `1` | ESP32 only: `0` means the build cannot scale the processor or sleep it, so `cpu` and `light` change nothing |
+| `held` | `-`, or reasons joined by `+` | why not everything that is switched on is in force now: `wifi` (Wi-Fi is on: nothing is in force), `usb` (a PC on USB: no sleep), `gps` (the GPS is taking a fix: no sleep), `repeat` (the radio repeats for others: no radio RX sleep) |
+| `region` | `learning`, `pinned`, `off` | how the default region is chosen; the region itself is in the protocol's default-scope frame |
+| `lowbatt` | millivolts, `0` | the voltage under which the radio powers itself off; `0` when that is off |
+
+## The `has` words
+
+| word | commands | reference |
+|---|---|---|
+| `power` | `power`, `power off\|recommended\|extreme`, `set power.<switch> on\|off`, `set power.rx off\|on\|deep` | [companion-power.md](companion-power.md) |
+| `lowbatt` | `get lowbatt`, `set lowbatt <mV>\|off` | [companion-power.md](companion-power.md) |
+| `region` | none: the stock default-scope frames (`CMD_SET_DEFAULT_FLOOD_SCOPE` with the name `<auto>` to learn, a name to pin, empty to switch off) | [auto-scope-guide.md](auto-scope-guide.md) |
+| `usb` | none: the image also serves the app over USB serial; the connection that last connected or last sent a frame is the one answered | [fork.md](fork.md) |
+| `wifi` | the stock `set wifi.ssid`, `set wifi.pwd`, `set wifi.enabled` | MeshCore's `companion_cli.md` |
+
+Later releases add words. An app written for lou-22 shows nothing for a word it does not know.
+
+## How to use it
+
+1. After the stock start-up, send `lou` once. No answer line starting with `lou=`: stop here.
+2. Build the settings page from `has`.
+3. For power saving send `power` and show its answer: the profile, and one switch per word it
+   lists (a board is shown only the switches its chip has).
+4. After each `set` the radio answers the new state: show that, not what was asked for.
+5. Show `held` when it is not `-`: it is the answer to "I switched it on and nothing happened".
+6. Warn about the battery from 200 mV over `lowbatt` (the radio says the voltage in `get lowbatt`
+   and in the stock battery frame).
+
+Every answer is at most 160 characters. An error starts with `Error`.

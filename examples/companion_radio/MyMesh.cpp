@@ -2216,6 +2216,31 @@ bool MyMesh::handleCommand(const char* command, uint32_t sender_timestamp, char*
     return true;
   }
 
+  // lou: what this radio is and has, for an app (helpers/LouCompanion.h, docs/companion-lou.md).
+  if (strcmp(command, "lou") == 0) {
+    LouStatus status;
+    status.family = POWER_FAMILY_HERE;
+    status.power_stored = _prefs.lou_power;
+    status.pm_supported = _lou_pm;
+    status.wifi_active = _lou_wifi;
+    status.usb_host = _lou_usb;
+    status.gps_fixing = _lou_gps;
+    status.repeating = _prefs.isRepeatEn();
+    status.region_state = _prefs.default_scope_auto;
+    status.region_named = _prefs.default_scope_name[0] != 0;
+    status.lowbatt_mv = _prefs.lou_lowbatt;
+    status.has = "power,lowbatt,region"
+  #ifdef ENABLE_USB_INTERFACE
+      ",usb"
+  #endif
+  #ifdef ENABLE_WIFI_INTERFACE
+      ",wifi"
+  #endif
+      ;
+    louStatusLine(status, reply, 160);
+    return true;
+  }
+
   // lou: the low-battery power-off (helpers/LowBattery.h). `get lowbatt`, `set lowbatt <mV>|off`.
   if (strcmp(command, "get lowbatt") == 0) {
     if (_prefs.lou_lowbatt == 0) strcpy(reply, "> off");
