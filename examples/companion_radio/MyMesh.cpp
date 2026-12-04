@@ -479,6 +479,12 @@ void MyMesh::sendFloodScoped(const TransportKey& scope, mesh::Packet* pkt, uint3
   if (scope.isNull()) {
     sendFlood(pkt, delay_millis, _prefs.path_hash_mode + 1);
   } else {
+    // tagged with a learned region: does any repeater pass it on? (the miss-drop, docs/auto_scope.md)
+    if (autoscope_pending_until == 0 && _prefs.default_scope_auto == AUTOSCOPE_DEFS_LEARNED
+        && memcmp(scope.key, _prefs.default_scope_key, sizeof(scope.key)) == 0) {
+      pkt->calculatePacketHash(autoscope_pending_hash);
+      autoscope_pending_until = futureMillis(delay_millis + AUTOSCOPE_MISS_WAIT_MILLIS);
+    }
     uint16_t codes[2];
     codes[0] = scope.calcTransportCode(pkt);
     codes[1] = 0;  // REVISIT: set to 'home' Region, for sender/return region?
@@ -795,6 +801,17 @@ bool MyMesh::onContactPathRecv(ContactInfo& contact, uint8_t* in_path, uint8_t i
 }
 
 void MyMesh::onControlDataRecv(mesh::Packet *packet) {
+  uint8_t type = packet->payload_len > 0 ? packet->payload[0] & 0xF0 : 0;
+  if (type == AUTOSCOPE_CTL_REQ || type == AUTOSCOPE_CTL_RESP) {   // kept from the app: it reads the result
+    AutoScopeReply as_reply;   // every reply and beacon heard, whoever asked
+    if (AutoScope::parseReply(packet->payload, packet->payload_len, as_reply)) {
+      autoscope_last_heard = monoSecs();
+      autoscope_heard.put(as_reply, packet->_snr, autoscope_last_heard);
+      adoptAutoScope();
+    }
+    return;
+  }
+
   if (packet->payload_len + 4 > sizeof(out_frame)) {
     MESH_DEBUG_PRINTLN("onControlDataRecv(), payload_len too long: %d", packet->payload_len);
     return;
@@ -814,6 +831,90 @@ void MyMesh::onControlDataRecv(mesh::Packet *packet) {
   }
 
   if (_listener) _listener->onControlDataRecv(packet);
+}
+
+void MyMesh::sendAutoScopeReq() {
+  uint8_t data[AUTOSCOPE_REQ_LEN];
+  uint32_t tag;
+  getRNG()->random((uint8_t *) &tag, 4);
+  int len = AutoScope::buildRequest(tag, data, sizeof(data));
+  auto pkt = len > 0 ? createControlData(data, len) : NULL;
+  if (pkt) {
+    sendZeroHop(pkt);
+    autoscope_asked_at = _ms->getMillis();
+  }
+}
+
+uint32_t MyMesh::monoSecs() const {
+  return _ms->getMillis() / 1000;
+}
+
+// a relayed packet tells that repeaters are in earshot; a relay of our own tagged send clears the miss watch
+void MyMesh::logRx(mesh::Packet* packet, int len, float score) {
+  if (!packet->isRouteFlood() || packet->getPathHashCount() == 0) return;
+  autoscope_last_relay = monoSecs();
+  if (autoscope_pending_until) {
+    uint8_t hash[MAX_HASH_SIZE];
+    packet->calculatePacketHash(hash);
+    if (memcmp(hash, autoscope_pending_hash, MAX_HASH_SIZE) == 0) {
+      autoscope_pending_until = 0;
+      autoscope_misses = 0;
+    }
+  }
+}
+
+// the learned region goes: sends are untagged again, learning goes on (silence or misses)
+void MyMesh::dropAutoScope() {
+  memset(_prefs.default_scope_name, 0, sizeof(_prefs.default_scope_name));
+  memset(_prefs.default_scope_key, 0, sizeof(_prefs.default_scope_key));
+  autoscope_save_due = true;
+}
+
+void MyMesh::adoptAutoScope() {
+  uint16_t current_fp = _prefs.default_scope_name[0] ? AutoScope::fingerprint(_prefs.default_scope_key) : 0;
+  uint32_t now = monoSecs();
+  const AutoScopeHeard* e = AutoScope::toAdopt(autoScopeLearning(), autoscope_heard, current_fp, now,
+                                               now < autoscope_blocked_until ? autoscope_blocked_fp : 0);
+  if (e == NULL) return;
+  char hashed[AUTOSCOPE_MAX_NAME + 2];
+  snprintf(hashed, sizeof(hashed), "#%s", e->name);
+  TransportKeyStore temp;
+  TransportKey key;
+  temp.getAutoKeyFor(0, hashed, key);
+  if (AutoScope::fingerprint(key.key) != e->fp) return;   // a reply whose name and fingerprint disagree
+  strcpy(_prefs.default_scope_name, e->name);
+  memcpy(_prefs.default_scope_key, key.key, sizeof(key.key));
+  _prefs.default_scope_auto = AUTOSCOPE_DEFS_LEARNED;   // an untouched companion's first region is learned, not pinned
+  autoscope_save_due = true;   // in RAM at once, to flash at most every AUTOSCOPE_SAVE_MILLIS
+}
+
+// the one request after boot; the silence and miss drops; the lazy save of a learned change
+void MyMesh::autoScopeLoop() {
+  bool learning = autoScopeLearning();
+  if (autoscope_ask_at && millisHasNowPassed(autoscope_ask_at)) {
+    autoscope_ask_at = 0;
+    if (learning) sendAutoScopeReq();
+  }
+  uint32_t now = monoSecs();
+  if (autoscope_pending_until && millisHasNowPassed(autoscope_pending_until)) {
+    autoscope_pending_until = 0;
+    if (autoscope_misses < 255) autoscope_misses++;
+  }
+  if (learning && _prefs.default_scope_name[0]) {
+    if (AutoScope::missDrop(autoscope_misses, now, autoscope_last_relay)) {
+      autoscope_blocked_fp = AutoScope::fingerprint(_prefs.default_scope_key);
+      autoscope_blocked_until = now + AUTOSCOPE_BLOCK_SECS;
+      autoscope_misses = 0;
+      dropAutoScope();
+    } else if (AutoScope::silent(now, autoscope_last_heard)) {
+      dropAutoScope();
+    }
+  }
+  if (autoscope_save_due && (autoscope_saved_at == 0 || millisHasNowPassed(autoscope_saved_at + AUTOSCOPE_SAVE_MILLIS))) {
+    savePrefs();
+    autoscope_save_due = false;
+    autoscope_saved_at = _ms->getMillis();
+  }
 }
 
 void MyMesh::onRawDataRecv(mesh::Packet *packet) {
@@ -896,6 +997,12 @@ MyMesh::MyMesh(mesh::Radio &radio, mesh::RNG &rng, mesh::RTCClock &rtc, SimpleMe
   next_ack_idx = 0;
   sign_data = NULL;
   dirty_contacts_expiry = 0;
+  autoscope_ask_at = futureMillis(AUTOSCOPE_FIRST_ASK_MILLIS);
+  autoscope_asked_at = autoscope_saved_at = autoscope_pending_until = 0;
+  autoscope_last_heard = autoscope_last_relay = autoscope_blocked_until = 0;
+  autoscope_misses = 0;
+  autoscope_blocked_fp = 0;
+  autoscope_save_due = false;
   memset(advert_paths, 0, sizeof(advert_paths));
   memset(send_scope.key, 0, sizeof(send_scope.key));
   send_unscoped = false;
@@ -1980,9 +2087,17 @@ void MyMesh::handleCmdFrame(size_t len) {
   } else if (cmd_frame[0] == CMD_SET_DEFAULT_FLOOD_SCOPE && len >= 1) {
     if (len >= 1+31+16) {
       int n = strlen((char *) &cmd_frame[1]);
-      if (n > 0 && n < 31) {
+      if (strcmp((char *) &cmd_frame[1], AUTOSCOPE_AUTO_WORD) == 0) {
+        _prefs.default_scope_auto = AUTOSCOPE_DEFS_LEARNED;   // learn; the value held is kept until a better one is heard
+        if (autoscope_asked_at == 0 || millisHasNowPassed(autoscope_asked_at + AUTOSCOPE_ASK_MIN_MILLIS)) {
+          sendAutoScopeReq();   // the app's "check now"
+        }
+        savePrefs();
+        writeOKFrame();
+      } else if (n > 0 && n < 31) {
         strcpy(_prefs.default_scope_name, (char *) &cmd_frame[1]);
         memcpy(_prefs.default_scope_key, &cmd_frame[1+31], 16);
+        _prefs.default_scope_auto = AUTOSCOPE_DEFS_PINNED;   // set by the owner: pinned
         savePrefs();
         writeOKFrame();
       } else {
@@ -1991,15 +2106,20 @@ void MyMesh::handleCmdFrame(size_t len) {
     } else {
       memset(_prefs.default_scope_name, 0, sizeof(_prefs.default_scope_name));  // set default scope to null
       memset(_prefs.default_scope_key, 0, sizeof(_prefs.default_scope_key));
+      _prefs.default_scope_auto = AUTOSCOPE_DEFS_OFF;   // cleared by the owner: no region, no learning
       savePrefs();
       writeOKFrame();
     }
   } else if (cmd_frame[0] == CMD_GET_DEFAULT_FLOOD_SCOPE) {
     out_frame[0] = RESP_CODE_DEFAULT_FLOOD_SCOPE;
-    if (strlen(_prefs.default_scope_name) > 0) {
-      memcpy(&out_frame[1], _prefs.default_scope_name, 31);
-      memcpy(&out_frame[1+31], _prefs.default_scope_key, 16);
-      _serial->writeFrame(out_frame, 1+31+16);
+    bool learning = autoScopeLearning();
+    if (strlen(_prefs.default_scope_name) > 0 || learning) {
+      // learning with nothing learned yet: the name "<auto>" and a null key (sends stay unscoped)
+      memset(&out_frame[1], 0, 31+16);
+      strcpy((char *) &out_frame[1], _prefs.default_scope_name[0] ? _prefs.default_scope_name : AUTOSCOPE_AUTO_WORD);
+      if (_prefs.default_scope_name[0]) memcpy(&out_frame[1+31], _prefs.default_scope_key, 16);
+      out_frame[1+31+16] = learning ? AUTOSCOPE_DEFS_LEARNED : AUTOSCOPE_DEFS_PINNED;
+      _serial->writeFrame(out_frame, 1+31+16+1);
     } else {
       _serial->writeFrame(out_frame, 1);   // no name or key means null
     }
@@ -2610,6 +2730,8 @@ void MyMesh::loop() {
     saveContacts();
     dirty_contacts_expiry = 0;
   }
+
+  autoScopeLoop();
 }
 
 // To check if there is pending work

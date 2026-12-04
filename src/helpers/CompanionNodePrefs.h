@@ -53,6 +53,7 @@ public:
   uint8_t agc_reset_interval = 0;  // secs / 4
   char default_scope_name[31];
   uint8_t default_scope_key[16];
+  uint8_t default_scope_auto = 0;  // auto-scope AUTOSCOPE_DEFS_*: 0 pinned (no name: learns), 1 learning, 2 off
   float tz_offset = 0;
   float adc_multiplier = 0;   // battery ADC multiplier, 0 = board default
 #ifdef ENABLE_WIFI_INTERFACE
@@ -224,6 +225,7 @@ private:
       def("auto_max", _parent->autoadd_max_hops);  // 0 = no limit, 1 = direct (0 hops), N = up to N-1 hops (max 64)
       def("defs_nm", _parent->default_scope_name, sizeof(_parent->default_scope_name));
       def("defs_key", (void *) _parent->default_scope_key, sizeof(_parent->default_scope_key));
+      def("defs_auto", _parent->default_scope_auto);
       def("pin", _parent->ble_pin);
       def("ble_name", _parent->ble_name, sizeof(_parent->ble_name));
       def("buzz_q", _parent->buzzer_quiet);

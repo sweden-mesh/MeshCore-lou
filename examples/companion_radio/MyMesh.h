@@ -69,6 +69,7 @@
 #include <helpers/BaseChatMesh.h>
 #include <helpers/TransportKeyStore.h>
 #include <helpers/MeshEventListener.h>
+#include <helpers/AutoScope.h>
 
 /* -------------------------------------------------------------------------------------- */
 
@@ -108,6 +109,16 @@ public:
     _prefs.clearDirty();
   }
 
+  // auto-scope (docs/auto_scope.md): ask the repeaters in earshot for their declared domain.
+  // Nothing calls it yet; when to ask, and adopting the answer, are R6/A-04.
+  void sendAutoScopeReq();
+  void adoptAutoScope();
+  bool autoScopeLearning() const { return AutoScope::learningActive(_prefs.default_scope_name[0] != 0, _prefs.default_scope_auto); }
+  void dropAutoScope();
+  void autoScopeLoop();
+  uint32_t monoSecs() const;
+  const AutoScopeTable& getAutoScopeHeard() const { return autoscope_heard; }
+
 protected:
   float getAirtimeBudgetFactor() const override;
   int getInterferenceThreshold() const override;
@@ -127,6 +138,7 @@ protected:
   void sendFloodScoped(const mesh::GroupChannel& channel, mesh::Packet* pkt, uint32_t delay_millis=0) override;
 
   void logRxRaw(float snr, float rssi, const uint8_t raw[], int len) override;
+  void logRx(mesh::Packet* packet, int len, float score) override;
   bool isAutoAddEnabled() const override;
   bool shouldAutoAddContactType(uint8_t type) const override;
   bool shouldOverwriteWhenFull() const override;
@@ -237,6 +249,18 @@ private:
   uint8_t *sign_data;
   uint32_t sign_data_len;
   unsigned long dirty_contacts_expiry;
+  // auto-scope learning (docs/auto_scope.md). Seconds are monoSecs(): counted from boot, never set.
+  unsigned long autoscope_ask_at;     // millis of the one request after boot, 0 = done
+  unsigned long autoscope_asked_at;   // millis of the last request, 0 = never ('<auto>' asks at most once a minute)
+  uint32_t autoscope_last_heard;      // a reply was last heard (or boot)
+  uint32_t autoscope_last_relay;      // a relayed packet was last heard, 0 = never
+  uint8_t autoscope_misses;           // tagged sends in a row with no repeat
+  uint8_t autoscope_pending_hash[MAX_HASH_SIZE];
+  unsigned long autoscope_pending_until;   // millis: a repeat of that send is awaited until then, 0 = none
+  uint16_t autoscope_blocked_fp;      // dropped after misses: not taken again ...
+  uint32_t autoscope_blocked_until;   // ... before this
+  bool autoscope_save_due;
+  unsigned long autoscope_saved_at;   // millis of the last save of a learned change, 0 = never
 
   TransportKey send_scope;
 
@@ -264,6 +288,7 @@ private:
 
   #define ADVERT_PATH_TABLE_SIZE   16
   AdvertPath advert_paths[ADVERT_PATH_TABLE_SIZE]; // circular table
+  AutoScopeTable autoscope_heard;   // auto-scope replies heard, including other companions' exchanges
 };
 
 extern MyMesh the_mesh;
