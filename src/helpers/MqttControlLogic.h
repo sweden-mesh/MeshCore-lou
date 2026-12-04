@@ -659,6 +659,7 @@ static inline bool mqttCtrlCommandDenied(const char* command, size_t len) {
     "set wifi.pwd", "get wifi.pwd", "set wifi.ssid", "get wifi.ssid",
     "set password", "get password", "password",
     "set guest.password", "get guest.password",
+    "set ro.password", "get ro.password",   // MeshCore 1.19's read-only password
     "set alert.psk", "get alert.psk",
     "set bridge.secret", "get bridge.secret",
     "set snmp.community", "get snmp.community",
@@ -698,6 +699,7 @@ static inline bool mqttCtrlCommandDenied(const char* command, size_t len) {
   // handler, and nothing legitimate starts with these letters.
   static const char* const secrets[] = {
     "get prv", "set prv", "get password", "set password", "get guest.password",
+    "get ro.password", "set ro.password",
     "get wifi.pwd", "set wifi.pwd", "get alert.psk", "set alert.psk",
     "get bridge.secret", "set bridge.secret", "get snmp.community", "set snmp.community",
     "get cmd.pubkey", "set cmd", "get tls", "set tls",
