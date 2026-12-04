@@ -4,13 +4,7 @@
 
 #include "Dispatcher.cpp"
 #include "Mesh.cpp"
-// The Observer base builds AdvertDataHelpers.cpp into every native test (auto-scope needs it),
-// and says so; the stock base does not, and this test brings it itself.
-#ifdef NATIVE_BUILDS_ADVERT_DATA_HELPERS
-#include "helpers/AdvertDataHelpers.h"
-#else
 #include "helpers/AdvertDataHelpers.cpp"
-#endif
 #include "helpers/BaseChatMesh.cpp"
 
 void StrHelper::strncpy(char* dest, const char* src, size_t buf_sz) {

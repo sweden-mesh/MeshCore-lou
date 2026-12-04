@@ -3,6 +3,7 @@
 #include <vector>
 #include "helpers/AutoScope.h"
 #include "helpers/AdvertDataHelpers.h"
+#include "helpers/AdvertDataHelpers.cpp"   // built into this test, as upstream's suites do
 #include "../../examples/simple_repeater/RateLimiter.h"
 
 static RegionEntry region(uint16_t id, const char* name, uint8_t flags = 0) {

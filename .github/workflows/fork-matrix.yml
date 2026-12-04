@@ -2,7 +2,9 @@
 # arrc, x the Observer repeaters from fork/observer, and ar, rc and arrc x the curated core
 # boards from fork/core (scripts/boards-core.txt). The host suites per combination first.
 # One job per Observer image, one per core board with its combinations built in turn
-# (scripts/ci-plan.sh), to stay under GitHub's 256 jobs in a matrix.
+# (scripts/ci-plan.sh), to stay under GitHub's 256 jobs in a matrix. From lou-22 also the
+# companion images (scripts/boards-companion.txt), one job each, from the core ref; the ESP32
+# ones against lou's own ESP32 core, fetched and checked by scripts/esp32-core/fetch-core.sh.
 #
 # Out: one artifact holding every image, its UNSIGNED manifest (<env>-<features>.unsigned.json,
 # Observer images only) and SHA256SUMS. Nothing here signs, tags or publishes: the release
@@ -29,6 +31,9 @@ on:
       boards:
         description: "empty: the curated boards; all: every repeater board of both bases, to see which fit"
         default: ""
+      companions:
+        description: "yes: also the companion images (lou-22 and later); no: repeaters only"
+        default: "yes"
       build_number:
         description: "FIRMWARE_BUILD_NUMBER; leave empty, a number becomes .<n> in the version, which the lou-<nn>-<features>-<hash> name has no place for"
         default: ""
@@ -59,7 +64,7 @@ jobs:
           (cd observer && bash scripts/check-build-matrix.sh)
           (cd core && bash scripts/check-build-matrix.sh)
       - id: plan
-        run: echo "matrix=$(REVISION='${{ inputs.revision }}' BOARDS='${{ inputs.boards }}' bash observer/scripts/ci-plan.sh observer core)" >> "$GITHUB_OUTPUT"
+        run: echo "matrix=$(REVISION='${{ inputs.revision }}' BOARDS='${{ inputs.boards }}' COMPANION='${{ inputs.companions == 'no' && '0' || '1' }}' bash observer/scripts/ci-plan.sh observer core)" >> "$GITHUB_OUTPUT"
 
   host-tests:
     runs-on: ubuntu-latest
@@ -96,12 +101,36 @@ jobs:
           path: ~/.platformio
           key: pio-${{ matrix.base }}-${{ matrix.env }}-${{ hashFiles('platformio.ini', 'variants/**/platformio.ini') }}
       - run: pip install platformio
+      # An ESP32 companion is built against lou's ESP32 core, which has the chip's power management
+      # compiled in. The archive is a file of a pre-release in this repository, checked against the
+      # checksum in fetch-core.sh; it is kept between jobs under that script's own hash.
+      - name: The companion's packages, and whether it is an ESP32
+        id: esp32
+        if: matrix.base == 'companion'
+        run: |
+          pio pkg install -e "${{ matrix.env }}"
+          if [ -d "$HOME/.platformio/packages/framework-arduinoespressif32" ]; then echo "is=yes" >> "$GITHUB_OUTPUT"; fi
+      - uses: actions/cache@v4
+        if: steps.esp32.outputs.is == 'yes'
+        with:
+          path: ${{ runner.temp }}/lou-core/lou-esp32-core-*.tar.xz
+          key: lou-esp32-core-${{ hashFiles('scripts/esp32-core/fetch-core.sh') }}
+      - name: lou's ESP32 core
+        if: steps.esp32.outputs.is == 'yes'
+        run: |
+          bash scripts/esp32-core/fetch-core.sh "$RUNNER_TEMP/lou-core"
+          echo "LOU_ESP32_CORE=$RUNNER_TEMP/lou-core/packages" >> "$GITHUB_ENV"
       - name: Build
         env:
           REVISION: ${{ inputs.revision }}
           OTA_RELEASE_PUBKEY: ${{ inputs.release_pubkey }}
           FIRMWARE_BUILD_NUMBER: ${{ inputs.build_number }}
-        run: bash scripts/build-matrix.sh -c "${{ matrix.combo }}" -b "${{ matrix.env }}" -o dist
+        run: |
+          if [ "${{ matrix.base }}" = companion ]; then
+            bash scripts/build-matrix.sh -k companion -b "${{ matrix.env }}" -o dist
+          else
+            bash scripts/build-matrix.sh -c "${{ matrix.combo }}" -b "${{ matrix.env }}" -o dist
+          fi
       - uses: actions/upload-artifact@v4
         if: always()
         with:

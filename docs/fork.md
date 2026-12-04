@@ -30,9 +30,18 @@ and is given `asarrc`, and the feature it lacked starts switched off ([ota.md](o
 ruling 2026-11-25). A node without Wi-Fi is updated by cable or Bluetooth and simply takes the new
 file.
 
-Every Observer image also carries signed pull OTA; a core image has none. Room-server and
-companion images are not built (TODO 22a rulings 14, 23); a companion that learns its region from
-auto-scope is a test build today ([auto-scope-guide.md](auto-scope-guide.md)).
+Every Observer image also carries signed pull OTA; a core image has none. Room-server images are not
+built (TODO 22a ruling 14). Companion images ([companion.md](companion.md): what a lou companion adds, its defaults and
+its cost in flash) are built from lou-22, on the core base: one per board
+in `scripts/boards-companion.txt`, combination `co`, by `scripts/build-matrix.sh -k companion`. A
+companion's version is `<MeshCore version>-<revision>` (`v1.19.0-lou-22`), without the MCU and the
+combination a repeater's has: the app is shown 20 characters of it. A companion image serves
+Bluetooth and USB from one file (`ENABLE_USB_INTERFACE` on the Bluetooth env, debug text off so the
+serial port carries frames only), one app at a time: the connection that last connected or last
+sent a frame is the one answered (`src/helpers/SerialTakeover.h`). Wi-Fi is in the image on the
+boards where MeshCore 1.19 puts it in the Bluetooth env itself (13 of the 93, the Heltec V3 and V4
+among them): it stays off until an SSID is set (`set wifi.ssid`, `set wifi.pwd`, then a restart;
+`set wifi.enabled 0` switches it off again), and the fork adds it to no other board.
 
 A core image also carries RX power saving, from IoTThinks' PowerSaving 18: the radio sleeps
 between short listening windows, off until `set radio.rxps` switches it on (on `fork/core`,
