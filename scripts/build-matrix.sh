@@ -104,7 +104,7 @@ flags_for() {
   local combo="$1" rest="$1" flags=""
   if [ "$KIND" = companion ]; then
     [ "$combo" = co ] || return 1
-    echo "-DLOU_COMPANION=1"
+    echo "-DLOU_COMPANION=1 -DENABLE_USB_INTERFACE=1"
     return 0
   fi
   while [ -n "$rest" ]; do
@@ -167,6 +167,9 @@ for combo in $COMBOS; do
     quiet=""
     case " $QUIET_ENVS " in *" $env "*) quiet=1 ;; esac
     extra="${quiet:+ -UMQTT_DEBUG}"
+    # A companion's USB port carries the app's frames: no debug text may be written to it, and
+    # 37 of upstream's Bluetooth envs log there (BLE_DEBUG_LOGGING).
+    if [ "$KIND" = companion ]; then quiet=1; extra=""; fi
     case " $NO_LADDER " in *" $variant "*) extra="$extra -DNO_FORK_LADDER=1" ;; esac
     case " $NO_UPKEEP " in *" $variant "*) extra="$extra -DNO_FORK_UPKEEP=1" ;; esac
     case " $NO_MESH_CLOCK " in *" $variant "*) extra="$extra -DNO_FORK_MESH_CLOCK=1" ;; esac
@@ -174,7 +177,7 @@ for combo in $COMBOS; do
     case " $NO_FILTER " in *" $variant "*) extra="$extra -DNO_FORK_FILTER=1" ;; esac
     if [ $DRY -eq 1 ]; then
       if [ "$KIND" = companion ]; then
-        echo "$env $combo flags='$flags$extra' version=$BASE_VERSION-$REV variant=$variant"
+        echo "$env $combo flags='$flags$extra' version=$BASE_VERSION-$REV variant=$variant quiet"
       else
         echo "$env $combo flags='$flags$extra' version=<mcu>-$BASE_VERSION-$REV-$combo variant=$variant${quiet:+ quiet}"
       fi

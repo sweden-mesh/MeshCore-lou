@@ -1,6 +1,9 @@
 #pragma once
 
 #include "BaseSerialInterface.h"
+#ifdef LOU_COMPANION
+  #include "SerialTakeover.h"   // one app at a time, the newest takes over
+#endif
 
 #ifndef MAX_INTERFACES
   // ble, usb, wifi, ethernet
@@ -26,6 +29,14 @@ private:
 
   bool _enabled = false;
   RegisteredInterface _interfaces[MAX_INTERFACES] = {};
+#ifdef LOU_COMPANION
+  SerialTakeover _takeover;
+  static bool knowsItsPeer(InterfaceType t) { return t != InterfaceType::USB && t != InterfaceType::HardwareSerial; }
+  BaseSerialInterface* activeInterface() const {
+    int a = _takeover.active();
+    return (a >= 0 && _interfaces[a].instance && _interfaces[a].instance->isEnabled()) ? _interfaces[a].instance : nullptr;
+  }
+#endif
 
 public:
   bool addInterface(InterfaceType type, BaseSerialInterface* iface) {
@@ -57,6 +68,9 @@ public:
     for(int i = 0; i < MAX_INTERFACES; i++){
       if(_interfaces[i].instance == iface){
         _interfaces[i] = {};
+#ifdef LOU_COMPANION
+        _takeover.gone(i);
+#endif
         return true;
       }
     }
@@ -119,6 +133,9 @@ public:
     if(!_enabled){
       return false;
     }
+#ifdef LOU_COMPANION
+    return activeInterface() != nullptr;
+#endif
     
     // check if any interface is connected
     for(auto iface : _interfaces){
@@ -138,6 +155,14 @@ public:
         iface.instance->loop();
       }
     }
+#ifdef LOU_COMPANION
+    for(int i = 0; i < MAX_INTERFACES; i++){
+      BaseSerialInterface* inst = _interfaces[i].instance;
+      if(!inst) continue;
+      if(!inst->isEnabled()) { _takeover.gone(i); continue; }
+      _takeover.seen(i, knowsItsPeer(_interfaces[i].type), inst->isConnected());
+    }
+#endif
   }
 
   bool isWriteBusy() const override {
@@ -145,6 +170,9 @@ public:
     if(!_enabled){
       return false;
     }
+#ifdef LOU_COMPANION
+    { BaseSerialInterface* a = activeInterface(); return a && a->isWriteBusy(); }
+#endif
 
     // check if any interface is busy
     for(auto iface : _interfaces){
@@ -162,6 +190,9 @@ public:
     if(!_enabled || len == 0){
       return 0;
     }
+#ifdef LOU_COMPANION
+    { BaseSerialInterface* a = activeInterface(); return a ? a->writeFrame(src, len) : 0; }
+#endif
 
     // write frame to all enabled interfaces
     bool allSuccessful = true;
@@ -184,6 +215,19 @@ public:
     }
 
     // try to read a frame from any enabled interface
+#ifdef LOU_COMPANION
+    for(int i = 0; i < MAX_INTERFACES; i++){
+      BaseSerialInterface* inst = _interfaces[i].instance;
+      if(inst && inst->isEnabled()){
+        size_t frameSize = inst->checkRecvFrame(dest);
+        if(frameSize > 0){
+          _takeover.frameFrom(i);
+          return frameSize;
+        }
+      }
+    }
+    return 0;
+#endif
     for(auto iface : _interfaces){
       if(iface.instance && iface.instance->isEnabled()){
         size_t frameSize = iface.instance->checkRecvFrame(dest);

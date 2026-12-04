@@ -34,7 +34,10 @@ Every Observer image also carries signed pull OTA; a core image has none. Room-s
 built (TODO 22a ruling 14). Companion images are built from lou-22, on the core base: one per board
 in `scripts/boards-companion.txt`, combination `co`, by `scripts/build-matrix.sh -k companion`. A
 companion's version is `<MeshCore version>-<revision>` (`v1.19.0-lou-22`), without the MCU and the
-combination a repeater's has: the app is shown 20 characters of it.
+combination a repeater's has: the app is shown 20 characters of it. A companion image serves
+Bluetooth and USB from one file (`ENABLE_USB_INTERFACE` on the Bluetooth env, debug text off so the
+serial port carries frames only), one app at a time: the connection that last connected or last
+sent a frame is the one answered (`src/helpers/SerialTakeover.h`).
 
 A core image also carries RX power saving, from IoTThinks' PowerSaving 18: the radio sleeps
 between short listening windows, off until `set radio.rxps` switches it on (on `fork/core`,
