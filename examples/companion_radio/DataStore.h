@@ -40,6 +40,7 @@ public:
   bool prefsLoadedOk() const { return _prefs_loaded_ok; }   // /prefs.json was there and read to its end
   bool loadBackupPrefs(NodePrefs& prefs);
   bool prefsCopiesAlike();
+  bool prefsHaveLouKeys(bool backup);   // lou-22: the file holds lou's own settings (stock drops them)
   bool copyPrefs(bool to_backup);
   void loadPrefs(NodePrefs& prefs);
   bool savePrefs(NodePrefs& prefs);

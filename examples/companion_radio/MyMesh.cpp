@@ -3085,6 +3085,16 @@ bool MyMesh::loadIdentityFromTwoCopies() {
 void MyMesh::keepPrefsInTwoCopies() {
   bool first_sound = _store->prefsLoadedOk();
   if (first_sound) {
+    // Another firmware (stock MeshCore) saved the file and dropped lou's own settings; the
+    // second copy, written by lou before, still has them. Found on the bench 2026-12-05.
+    if (!_store->prefsHaveLouKeys(false) && _store->prefsHaveLouKeys(true)) {
+      NodePrefs* copy = new NodePrefs();
+      if (_store->loadBackupPrefs(*copy)) {
+        _prefs.takeLouSettingsFrom(*copy);
+        savePrefs();
+      }
+      delete copy;
+    }
     if (!_store->prefsCopiesAlike()) _store->copyPrefs(true);
   } else if (_store->loadBackupPrefs(_prefs)) {
     _store->copyPrefs(false);

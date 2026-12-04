@@ -1,5 +1,6 @@
 #pragma once
 #include <stdint.h>
+#include <string.h>
 
 // A second copy of what a companion must not lose (lou-22): its key, which is who it is to
 // everyone it has talked to, and its settings. Pure; pinned by test/test_two_copies.
@@ -24,6 +25,32 @@ static inline TwoCopiesAct twoCopies(bool first_sound, bool second_sound, bool a
   if (first_sound) return (second_sound && alike) ? TWO_COPIES_USE_FIRST : TWO_COPIES_REFRESH_SECOND;
   return second_sound ? TWO_COPIES_RESTORE_FIRST : TWO_COPIES_NOTHING;
 }
+
+// Whether `word` occurs in a text read in pieces (a settings file, 64 bytes at a time). On a
+// mismatch the longest end of what matched so far that begins the word is kept, so a word that
+// repeats its own start ("lou_lowbatt" after "lou_lo") is still found.
+struct WordInText {
+  const char* _w;
+  int at = 0;
+  bool seen = false;
+  explicit WordInText(const char* w) : _w(w) { }
+  void feed(const uint8_t* text, int len) {
+    for (int i = 0; i < len && !seen; i++) {
+      const uint8_t c = text[i];
+      int next = at;
+      while (true) {
+        if (c == (uint8_t)_w[next]) { next++; break; }
+        if (next == 0) break;
+        // the longest proper end of _w[0..next) that is also its start
+        int k = next - 1;
+        while (k > 0 && memcmp(_w, _w + next - k, k) != 0) k--;
+        next = k;
+      }
+      at = next;
+      if (_w[at] == 0) seen = true;
+    }
+  }
+};
 
 // A key file's bytes as they must not be: flash that was erased reads all 0xFF, a file cut off
 // reads zeros. A real key is neither. (Whether the public half belongs to the private half is

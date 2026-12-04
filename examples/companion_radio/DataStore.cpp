@@ -1,4 +1,5 @@
 #include <Arduino.h>
+#include <helpers/TwoCopies.h>
 #include <helpers/RtcBackup.h>
 #include "DataStore.h"
 
@@ -153,6 +154,18 @@ bool DataStore::loadBackupPrefs(NodePrefs& prefs) {
   bool ok = prefs.loadSerial(file);
   file.close();
   return ok;
+}
+bool DataStore::prefsHaveLouKeys(bool backup) {
+  const char* name = backup ? LOU_PREFS_COPY : "/prefs.json";
+  if (!_fs->exists(name)) return false;
+  File f = openRead(_fs, name);
+  if (!f) return false;
+  WordInText lou("lou_lowbatt");
+  uint8_t buf[64];
+  int n;
+  while (!lou.seen && (n = f.read(buf, sizeof(buf))) > 0) lou.feed(buf, n);
+  f.close();
+  return lou.seen;
 }
 bool DataStore::prefsCopiesAlike() {
   if (!_fs->exists("/prefs.json") || !_fs->exists(LOU_PREFS_COPY)) return false;

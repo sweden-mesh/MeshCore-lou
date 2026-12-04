@@ -316,6 +316,19 @@ protected:
 #endif
   }
 public:
+  // lou-22: lou's own settings, taken from another copy of the file. A firmware that does not know
+  // them (stock MeshCore) writes the settings file without them, and lou would start with its
+  // defaults; its second copy still has them (MyMesh::keepPrefsInTwoCopies).
+  void takeLouSettingsFrom(const NodePrefs& o) {
+    lou_power = o.lou_power;
+    lou_lowbatt = o.lou_lowbatt;
+    lou_pos_round = o.lou_pos_round;
+    lou_resend = o.lou_resend;
+    lou_quiet_app = o.lou_quiet_app;
+    lou_quiet_from = o.lou_quiet_from;
+    lou_quiet_to = o.lou_quiet_to;
+  }
+
   NodePrefs() : radio(this), gps(this), companion(this), custom(&radio)
 #ifdef ENABLE_WIFI_INTERFACE
     , wifi(this)
