@@ -87,6 +87,8 @@ denied|get wifi.ssid
 denied|password x
 denied|get guest.password
 denied|set alert.psk 00
+denied|get ro.password
+denied|set ro.password x
 denied|get bridge.secret
 denied|get snmp.community
 denied|get mqtt.owner

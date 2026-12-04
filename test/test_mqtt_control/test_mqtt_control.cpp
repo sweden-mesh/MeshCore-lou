@@ -950,7 +950,7 @@ TEST(Allowlist, NothingAResultMayNeverCarryCanBeRead) {
   // returns is public. docs/mqtt-control.md lists what must therefore never be
   // readable; this is that list, and a widening that admits one of them fails here.
   const char* never[] = {
-    "get prv.key", "get password", "get guest.password",
+    "get prv.key", "get password", "get guest.password", "get ro.password",
     "get wifi.pwd", "get wifi.ssid", "get bridge.secret", "get alert.psk",
     "get snmp.community", "get mqtt.email",
     "get mqtt.owner", "get cmd.pubkey", "get owner.info", "get tls.x",
@@ -1762,6 +1762,7 @@ static const char* const known_commands[] = {
   // the denied groups
   "set prv.key 00", "set public.key 00", "set cmd off", "set cmd.slot 2", "get cmd.pubkey",
   "set wifi.pwd x", "get wifi.ssid", "password x", "get guest.password", "set alert.psk 00",
+  "get ro.password", "set ro.password x",   // MeshCore 1.19's read-only password
   "get bridge.secret", "get snmp.community", "get mqtt.owner", "set owner.info x", "get tls.x",
   "get prv.key", "get mqtt1.password", "get mqtt6.token", "erase", "start webconfig",
   "poweroff", "shutdown", "set bootloader.ver 2", "set lat 57.78", "get lon", "set role repeater",
