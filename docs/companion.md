@@ -41,30 +41,35 @@ for the rows marked *on*.
 
 ## What it costs in flash and memory
 
-Measured 2026-12-04, Bluetooth companion image per board. *Stock* is MeshCore 1.19.0 as merged
-(commit 9c0f9b8b, built unchanged); *lou* is this branch at 0bb012f8 built as
-`scripts/build-matrix.sh -k companion` builds it (`-DLOU_COMPANION=1 -DENABLE_USB_INTERFACE=1`,
-the Heltec V4 on lou's own ESP32 core). Bytes.
+Measured 2026-12-04, Bluetooth companion image per board, both built as a release image is: the
+board's debug output off and the ESP32 core's own log off. *Stock* is MeshCore 1.19.0 as merged
+(commit 9c0f9b8b); *lou* is this branch at a73755f7 with `-DLOU_COMPANION=1
+-DENABLE_USB_INTERFACE=1`, the Heltec V4 on lou's own ESP32 core. Bytes.
 
 | board | flash stock | flash lou | more | of the flash | RAM stock | RAM lou | more |
 |---|---|---|---|---|---|---|---|
-| Heltec V4 (ESP32-S3) | 1 713 713 | 1 744 709 | +30 996 | 26.6 % | 197 048 | 199 336 | +2 288 |
-| RAK 4631 (nRF52840) | 520 896 | 534 960 | +14 064 | 75.1 % | 150 280 | 152 368 | +2 088 |
-| Seeed T1000-E (nRF52840) | 347 660 | 367 212 | +19 552 | 51.8 % | 145 940 | 148 020 | +2 080 |
-| LilyGo T-Echo Card (nRF52840) | 389 368 | 408 312 | +18 944 | 57.3 % | 147 672 | 149 752 | +2 080 |
+| Heltec V4 (ESP32-S3) | 1 673 321 | 1 704 229 | +30 908 | 26.0 % | 196 984 | 199 272 | +2 288 |
+| RAK 4631 (nRF52840) | 518 608 | 532 688 | +14 080 | 74.7 % | 150 280 | 152 368 | +2 088 |
+| Seeed T1000-E (nRF52840) | 347 660 | 367 244 | +19 584 | 51.8 % | 145 940 | 148 020 | +2 080 |
+| LilyGo T-Echo Card (nRF52840) | 389 368 | 408 328 | +18 960 | 57.3 % | 147 672 | 149 752 | +2 080 |
 
 Why the T1000-E and the T-Echo Card grow about 5 KB more than the RAK 4631 has not been looked
-into. RAM is the image's static
-memory, of which about 0.7 KB is the four messages the radio may be trying again. The RAK 4631 is
-the tightest of the four at 75 % of its flash; no board of the 93 has been found that does not
-fit, and not all 93 have been built at this commit.
+into. RAM is the image's static memory, of which about 0.7 KB is the four messages the radio may
+be trying again. The RAK 4631 is the tightest of the four at 75 % of its flash; no board of the
+93 has been found that does not fit, and not all 93 have been built at this commit.
 
-## What has not been run
+## What has been run, and what has not
 
-Everything on this page is pinned by host tests (963 at this commit) and compiles for the boards
-above. None of it has run on a radio yet: no current has been measured, no message has been
-received in light sleep, no alarm has gone out, no buzzer has stayed silent. The bench is next,
-and its results go in [companion-power.md](companion-power.md) and here.
+Everything on this page is pinned by host tests (963 on this branch) and compiles for the boards
+above. On a radio, so far (2026-12-04, one Heltec V4): the image flashed over an earlier
+companion kept its key and its 21 contacts; `lou`, the power profiles and single switches, the
+low-battery voltage, position rounding, quiet times, the block list and the resend setting
+answer as documented, refuse what they should, and survive a restart; the USB port carries
+frames only.
+
+Not yet on any radio: no current has been measured, no message has been received in light
+sleep, no alarm has gone out, no buzzer has stayed silent, nothing has run on an nRF52, an
+ESP32-C3 or a classic ESP32. Results go in [companion-power.md](companion-power.md) and here.
 
 ## Two copies of the key and the settings
 
