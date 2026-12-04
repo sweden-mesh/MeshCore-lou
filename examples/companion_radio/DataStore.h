@@ -18,6 +18,7 @@ class DataStore {
   FILESYSTEM* _fsExtra;
   mesh::RTCClock* _clock;
   IdentityStore identity_store;
+  bool _prefs_loaded_ok = false;
 
   void loadPrefsInt(const char *filename, NodePrefs& prefs);
 #if defined(NRF52_PLATFORM) || defined(STM32_PLATFORM)
@@ -33,6 +34,13 @@ public:
   FILESYSTEM* getSecondaryFS() const { return _fsExtra; }
   bool loadMainIdentity(mesh::LocalIdentity &identity);
   bool saveMainIdentity(const mesh::LocalIdentity &identity);
+  // lou: the second copy of the key and of the settings (helpers/TwoCopies.h)
+  bool loadBackupIdentity(mesh::LocalIdentity &identity);
+  bool saveBackupIdentity(const mesh::LocalIdentity &identity);
+  bool prefsLoadedOk() const { return _prefs_loaded_ok; }   // /prefs.json was there and read to its end
+  bool loadBackupPrefs(NodePrefs& prefs);
+  bool prefsCopiesAlike();
+  bool copyPrefs(bool to_backup);
   void loadPrefs(NodePrefs& prefs);
   bool savePrefs(NodePrefs& prefs);
   void loadContacts(DataStoreHost* host);

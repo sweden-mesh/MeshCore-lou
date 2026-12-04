@@ -1040,7 +1040,7 @@ MyMesh::MyMesh(mesh::Radio &radio, mesh::RNG &rng, mesh::RTCClock &rtc, SimpleMe
 void MyMesh::begin() {
   BaseChatMesh::begin();
 
-  if (!_store->loadMainIdentity(self_id)) {
+  if (!loadIdentityFromTwoCopies()) {
     self_id = radio_new_identity(); // create new random identity
     int count = 0;
     while (count < 10 && (self_id.pub_key[0] == 0x00 || self_id.pub_key[0] == 0xFF)) { // reserved id hashes
@@ -1048,6 +1048,7 @@ void MyMesh::begin() {
       count++;
     }
     _store->saveMainIdentity(self_id);
+    _store->saveBackupIdentity(self_id);   // lou
   }
 
 // if name is provided as a build flag, use that as default node name instead
@@ -1073,6 +1074,7 @@ void MyMesh::begin() {
 
   // load persisted prefs
   _store->loadPrefs(_prefs);
+  keepPrefsInTwoCopies();
   sensors.node_lat = _prefs.node_lat;
   sensors.node_lon = _prefs.node_lon;
 
@@ -1650,6 +1652,7 @@ void MyMesh::handleCmdFrame(size_t len) {
         mesh::LocalIdentity identity;
         identity.readFrom(&cmd_frame[1], 64);
         if (_store->saveMainIdentity(identity)) {
+          _store->saveBackupIdentity(identity);   // lou: the new key is the key in both copies
           self_id = identity;
           writeOKFrame();
           // re-load contacts, to invalidate ecdh shared_secrets
@@ -2835,6 +2838,48 @@ bool MyMesh::hasPendingWork() const {
   if (radio_driver.isRxPowerSavingCalibrationActive()) return true;   // loop() samples the noise floor
 #endif
   return _mgr->getOutboundTotal() > 0 || dirty_contacts_expiry != 0;
+}
+
+// How far a key read from a file can be trusted: 0 not at all (unread, or erased flash), 1 its
+// bytes may be a key, 2 its public half is the one that belongs to its private half.
+static int keyTrust(bool was_read, mesh::LocalIdentity& id) {
+  uint8_t both[PRV_KEY_SIZE + PUB_KEY_SIZE];
+  if (!was_read || id.writeTo(both, sizeof(both)) != sizeof(both)) return 0;
+  if (!keyBytesPlausible(both, PRV_KEY_SIZE) || !keyBytesPlausible(&both[PRV_KEY_SIZE], PUB_KEY_SIZE)) return 0;
+  mesh::LocalIdentity derived;
+  derived.readFrom(both, PRV_KEY_SIZE);   // works the public half out of the private one
+  return memcmp(derived.pub_key, &both[PRV_KEY_SIZE], PUB_KEY_SIZE) == 0 ? 2 : 1;
+}
+
+// True when self_id holds the radio's key. False when neither copy has one, and a new key is to
+// be made, as on a radio that starts for the first time.
+bool MyMesh::loadIdentityFromTwoCopies() {
+  mesh::LocalIdentity second;
+  int first_trust = keyTrust(_store->loadMainIdentity(self_id), self_id);
+  int second_trust = keyTrust(_store->loadBackupIdentity(second), second);
+  // A first copy that reads as a key is the key, unless its halves do not belong together and
+  // the second copy's do: then the first is the damaged one. A key is never thrown away for a
+  // doubt alone.
+  bool first_sound = first_trust >= 1 && !(first_trust == 1 && second_trust == 2);
+  bool second_sound = second_trust >= 1;
+  bool alike = first_trust && second_trust && memcmp(self_id.pub_key, second.pub_key, PUB_KEY_SIZE) == 0;
+  switch (twoCopies(first_sound, second_sound, alike)) {
+    case TWO_COPIES_REFRESH_SECOND: _store->saveBackupIdentity(self_id); return true;
+    case TWO_COPIES_RESTORE_FIRST: self_id = second; _store->saveMainIdentity(self_id); return true;
+    case TWO_COPIES_NOTHING: return false;
+    default: return true;
+  }
+}
+
+// After the settings were read: a second copy is made of a file that read well, and a file that
+// did not is replaced from a second copy that does.
+void MyMesh::keepPrefsInTwoCopies() {
+  bool first_sound = _store->prefsLoadedOk();
+  if (first_sound) {
+    if (!_store->prefsCopiesAlike()) _store->copyPrefs(true);
+  } else if (_store->loadBackupPrefs(_prefs)) {
+    _store->copyPrefs(false);
+  }
 }
 
 void (*lou_before_power_off)() = NULL;

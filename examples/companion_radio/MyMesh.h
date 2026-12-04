@@ -74,6 +74,7 @@
 #include <helpers/LowBattery.h>
 #include <helpers/LouCompanion.h>
 #include <helpers/WaitingMessages.h>
+#include <helpers/TwoCopies.h>
 #if defined(ESP32_PLATFORM) || defined(ESP32)
   #define POWER_FAMILY_HERE POWER_FAMILY_ESP32
 #elif defined(NRF52_PLATFORM)
@@ -123,6 +124,9 @@ public:
   // lou: the waiting messages to a file before a power-off, and back at the next start.
   void saveWaitingMessages();
   void loadWaitingMessages();
+  // lou: the key and the settings in two copies each, looked at when the radio starts.
+  bool loadIdentityFromTwoCopies();
+  void keepPrefsInTwoCopies();
   // lou: what the main loop knows and the `lou` command reports.
   void noteLouRuntime(bool pm_supported, bool wifi_active, bool usb_host, bool gps_fixing) {
     _lou_pm = pm_supported; _lou_wifi = wifi_active; _lou_usb = usb_host; _lou_gps = gps_fixing;

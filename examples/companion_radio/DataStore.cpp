@@ -135,6 +135,55 @@ uint32_t DataStore::getStorageTotalKb() const {
 #endif
 }
 
+// lou: the second copies (helpers/TwoCopies.h). The key's is a second file of the identity store;
+// the settings' is /prefs.bak beside /prefs.json.
+#define LOU_PREFS_COPY "/prefs.bak"
+
+bool DataStore::loadBackupIdentity(mesh::LocalIdentity &identity) {
+  return identity_store.load("_bak", identity);
+}
+bool DataStore::saveBackupIdentity(const mesh::LocalIdentity &identity) {
+  return identity_store.save("_bak", identity);
+}
+bool DataStore::loadBackupPrefs(NodePrefs& prefs) {
+  if (!_fs->exists(LOU_PREFS_COPY)) return false;
+  File file = openRead(_fs, LOU_PREFS_COPY);
+  if (!file) return false;
+  bool ok = prefs.loadSerial(file);
+  file.close();
+  return ok;
+}
+bool DataStore::prefsCopiesAlike() {
+  if (!_fs->exists("/prefs.json") || !_fs->exists(LOU_PREFS_COPY)) return false;
+  File a = openRead(_fs, "/prefs.json"), b = openRead(_fs, LOU_PREFS_COPY);
+  bool alike = a && b;
+  uint8_t x[64], y[64];
+  while (alike) {
+    int n = a.read(x, sizeof(x)), m = b.read(y, sizeof(y));
+    if (n != m || (n > 0 && memcmp(x, y, n) != 0)) alike = false;
+    if (n <= 0) break;
+  }
+  if (a) a.close();
+  if (b) b.close();
+  return alike;
+}
+bool DataStore::copyPrefs(bool to_backup) {
+  const char* from = to_backup ? "/prefs.json" : LOU_PREFS_COPY;
+  const char* to = to_backup ? LOU_PREFS_COPY : "/prefs.json";
+  File in = openRead(_fs, from);
+  if (!in) return false;
+  File out = ::openWrite(_fs, to);
+  if (!out) { in.close(); return false; }
+  uint8_t buf[64];
+  bool ok = true;
+  int n;
+  while (ok && (n = in.read(buf, sizeof(buf))) > 0) ok = out.write(buf, n) == (size_t)n;
+  in.close();
+  out.close();
+  if (!ok) _fs->remove(to);
+  return ok;
+}
+
 File DataStore::openForWrite(const char* filename) {
   return ::openWrite(_fs, filename);
 }
@@ -197,7 +246,7 @@ void DataStore::loadPrefs(NodePrefs& prefs) {
   if (_fs->exists("/prefs.json")) {
     File file = openRead(_fs, "/prefs.json");
     if (file) {
-      prefs.loadSerial(file);   // new Serial prefs
+      _prefs_loaded_ok = prefs.loadSerial(file);   // new Serial prefs
       file.close();
     }
   } else if (_fs->exists("/new_prefs")) {
