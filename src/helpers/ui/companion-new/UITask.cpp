@@ -1,3 +1,6 @@
+#ifdef LOU_COMPANION
+  #include <helpers/LouCompanion.h>
+#endif
 #include "UITask.h"
 #include <helpers/TxtDataHelpers.h>
 #include "target.h"
@@ -1059,6 +1062,9 @@ void UITask::shutdown(bool restart){
     if (_display->isEink()) {
       _display->turnOff(true);
     }
+#ifdef LOU_COMPANION
+    if (lou_before_power_off) lou_before_power_off();   // the waiting messages are saved first
+#endif
     // Power off board including radio, display, GPS and components
     _board->powerOff();
   }

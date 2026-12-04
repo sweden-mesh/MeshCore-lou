@@ -27,6 +27,10 @@
 
 #define LOU_LINE_FORMAT 1
 
+// Called before the radio powers itself off, from whichever code does it (the low-battery rule,
+// the console, the screen's menu): the companion saves its waiting messages there. Null until set.
+extern void (*lou_before_power_off)();
+
 struct LouStatus {
   PowerFamily family;
   uint16_t power_stored;      // the stored power word

@@ -48,4 +48,15 @@ Later releases add words. An app written for lou-22 shows nothing for a word it 
 6. Warn about the battery from 200 mV over `lowbatt` (the radio says the voltage in `get lowbatt`
    and in the stock battery frame).
 
+## Messages that wait for the app
+
+Unchanged for an app: ask for the next message until the radio says there is none. What changed
+is when a message leaves the radio's queue: not when it is handed out, but when the app asks for
+the next one (or gets "no more"). So an app must keep asking until "no more", as the stock app
+does; one that stops early is handed the last message again at its next start. After a link that
+dropped in the middle, the message that was on its way is handed out again, so an app may see a
+message twice and should drop the copy (same sender, same sender time, same text). Messages
+waiting at a power-off (low battery, the `poweroff` command, the screen's menu) are saved, up to
+16 KB of the newest, and are there again after the next start.
+
 Every answer is at most 160 characters. An error starts with `Error`.

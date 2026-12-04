@@ -228,6 +228,7 @@ void MyMesh::addToOfflineQueue(const uint8_t frame[], int len) {
     int pos = 0;
     while (pos < offline_queue_len) {
       if (offline_queue[pos].isChannelMsg()) {
+        _handover.removed(pos);   // lou: if it was the one handed out, the new head is not
         for (int i = pos; i < offline_queue_len - 1; i++) { // delete oldest channel msg from queue
           offline_queue[i] = offline_queue[i + 1];
         }
@@ -1097,6 +1098,7 @@ void MyMesh::begin() {
   bootstrapRTCfromContacts();
   addChannel("Public", PUBLIC_GROUP_PSK); // pre-configure public channel
   _store->loadChannels(this);
+  loadWaitingMessages();
 
   radio_driver.setParams(_prefs.freq, _prefs.bw, _prefs.sf, _prefs.cr);
   _power_rx_applied = 0xFF;
@@ -1170,7 +1172,7 @@ void MyMesh::handleCmdFrame(size_t len) {
     out_frame[i++] = _prefs.isRepeatEn() ? 1 : 0;   // v9+
     out_frame[i++] = _prefs.path_hash_mode;  // v10+
     _serial->writeFrame(out_frame, i);
-  } else if (cmd_frame[0] == CMD_APP_START &&
+  } else if (cmd_frame[0] == CMD_APP_START && (_handover.linkLost(), true) &&
              len >= 8) { // sent when app establishes connection, respond with node ID
     //  cmd_frame[1..7]  reserved future
     char *app_name = (char *)&cmd_frame[8];
@@ -1513,9 +1515,15 @@ void MyMesh::handleCmdFrame(size_t len) {
     }
   } else if (cmd_frame[0] == CMD_SYNC_NEXT_MESSAGE) {
     int out_len;
-    if ((out_len = getFromOfflineQueue(out_frame)) > 0) {
-      _serial->writeFrame(out_frame, out_len);
-      if (_listener) _listener->onQueueSizeChanged(offline_queue_len);
+    // lou: asking for the next message is the app's word that the last one arrived; only then
+    // does it leave the queue (helpers/WaitingMessages.h).
+    if (_handover.appAsksNext()) getFromOfflineQueue(out_frame);
+    if (offline_queue_len > 0) {
+      out_len = offline_queue[0].len;
+      memcpy(out_frame, offline_queue[0].buf, out_len);
+      bool written = _serial->writeFrame(out_frame, out_len) == (size_t)out_len;
+      _handover.served(written);
+      if (_listener) _listener->onQueueSizeChanged(offline_queue_len - (written ? 1 : 0));
     } else {
       out_frame[0] = RESP_CODE_NO_MORE_MESSAGES;
       _serial->writeFrame(out_frame, 1);
@@ -2303,6 +2311,7 @@ bool MyMesh::handleCommand(const char* command, uint32_t sender_timestamp, char*
   }
 
   if (strcmp(command, "poweroff") == 0 || strcmp(command, "shutdown") == 0) {
+    saveWaitingMessages();   // lou
     board.powerOff(); // doesn't return
     return true;
   }
@@ -2797,6 +2806,8 @@ void MyMesh::checkSerialInterface() {
 
 void MyMesh::loop() {
   BaseChatMesh::loop();
+  // lou: a message handed to a link that is gone is handed out again.
+  if (_handover.handed() && !_serial->isConnected()) _handover.linkLost();
 
   if (_cli_rescue) {
     checkCLIRescueCmd();
@@ -2826,11 +2837,56 @@ bool MyMesh::hasPendingWork() const {
   return _mgr->getOutboundTotal() > 0 || dirty_contacts_expiry != 0;
 }
 
+void (*lou_before_power_off)() = NULL;
+
+// One write per power-off: the newest waiting messages, as many as the file may hold.
+void MyMesh::saveWaitingMessages() {
+  _store->removeFile(WAITING_FILE_NAME);
+  if (offline_queue_len <= 0) return;
+  static uint8_t lens[OFFLINE_QUEUE_SIZE];
+  for (int i = 0; i < offline_queue_len; i++) lens[i] = offline_queue[i].len;
+  int first = waitingFirstToSave(lens, offline_queue_len);
+  if (first >= offline_queue_len) return;
+  File file = _store->openForWrite(WAITING_FILE_NAME);
+  if (!file) return;
+  uint8_t header[WAITING_HEADER_LEN];
+  waitingHeader(header, (uint16_t)(offline_queue_len - first));
+  bool ok = file.write(header, WAITING_HEADER_LEN) == WAITING_HEADER_LEN;
+  for (int i = first; ok && i < offline_queue_len; i++) {
+    ok = file.write(&offline_queue[i].len, 1) == 1 &&
+         file.write(offline_queue[i].buf, offline_queue[i].len) == offline_queue[i].len;
+  }
+  file.close();
+  if (!ok) _store->removeFile(WAITING_FILE_NAME);   // half a file is worse than none
+}
+
+// At start: what the last power-off saved, once. A file that is damaged gives what it holds up to
+// the damage.
+void MyMesh::loadWaitingMessages() {
+  File file = _store->openRead(WAITING_FILE_NAME);
+  if (file) {
+    uint8_t header[WAITING_HEADER_LEN];
+    int count = file.read(header, WAITING_HEADER_LEN) == WAITING_HEADER_LEN ? waitingHeaderCount(header) : -1;
+    for (int i = 0; i < count && offline_queue_len < OFFLINE_QUEUE_SIZE; i++) {
+      uint8_t len;
+      if (file.read(&len, 1) != 1 || !waitingLengthOk(len, MAX_FRAME_SIZE)) break;
+      Frame& slot = offline_queue[offline_queue_len];
+      if (file.read(slot.buf, len) != len) break;
+      slot.len = len;
+      offline_queue_len++;
+    }
+    file.close();
+    _store->removeFile(WAITING_FILE_NAME);
+  }
+  lou_before_power_off = []() { the_mesh.saveWaitingMessages(); };
+}
+
 void MyMesh::checkLowBattery() {
   uint32_t now = millis();
   if (!_low_battery.due(now)) return;
   if (_low_battery.reading(now, board.getBattMilliVolts(), _prefs.lou_lowbatt, board.isExternalPowered())) {
     savePrefs();
+    saveWaitingMessages();
     board.powerOff();   // does not return on a board that can switch itself off
   }
 }

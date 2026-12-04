@@ -73,6 +73,7 @@
 #include <helpers/CompanionPower.h>
 #include <helpers/LowBattery.h>
 #include <helpers/LouCompanion.h>
+#include <helpers/WaitingMessages.h>
 #if defined(ESP32_PLATFORM) || defined(ESP32)
   #define POWER_FAMILY_HERE POWER_FAMILY_ESP32
 #elif defined(NRF52_PLATFORM)
@@ -119,6 +120,9 @@ public:
   // lou: powers the radio off when its battery is nearly empty (helpers/LowBattery.h). Call every
   // loop turn; it reads the battery once a minute.
   void checkLowBattery();
+  // lou: the waiting messages to a file before a power-off, and back at the next start.
+  void saveWaitingMessages();
+  void loadWaitingMessages();
   // lou: what the main loop knows and the `lou` command reports.
   void noteLouRuntime(bool pm_supported, bool wifi_active, bool usb_host, bool gps_fixing) {
     _lou_pm = pm_supported; _lou_wifi = wifi_active; _lou_usb = usb_host; _lou_gps = gps_fixing;
@@ -149,6 +153,7 @@ private:
   uint32_t _power_lna_checked = 0;    // millis() of the last look at the amplifier
   bool _power_lna_none = false;       // the board has no amplifier it can switch
   LowBattery _low_battery;
+  QueueHandover _handover;            // the head of the queue stays until the app asks for the next
   bool _lou_pm = false, _lou_wifi = false, _lou_usb = false, _lou_gps = false;
 
 protected:

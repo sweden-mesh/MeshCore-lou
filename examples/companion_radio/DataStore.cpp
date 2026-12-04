@@ -135,6 +135,10 @@ uint32_t DataStore::getStorageTotalKb() const {
 #endif
 }
 
+File DataStore::openForWrite(const char* filename) {
+  return ::openWrite(_fs, filename);
+}
+
 File DataStore::openRead(const char* filename) {
 #if defined(NRF52_PLATFORM) || defined(STM32_PLATFORM)
   return _fs->open(filename, FILE_O_READ);
