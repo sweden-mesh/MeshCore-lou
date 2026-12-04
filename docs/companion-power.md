@@ -5,8 +5,8 @@ is the reference for the console commands; an app sends them over the companion 
 frame (`CMD_RUN_CLI_COMMAND`, protocol 14 and later).
 
 **State of the work:** the settings, the profiles and the commands are in, and the ESP32 switches
-`cpu`, `ble.sleep` and `light` drive the chip. The other switches are stored and shown and change
-nothing yet.
+`cpu`, `ble.sleep`, `light` and `ble.tune` drive the chip. The other switches are stored and shown
+and change nothing yet.
 
 ## Commands
 
@@ -54,6 +54,17 @@ The switches say what the owner wants; three things hold them back:
 - **Wi-Fi on:** nothing is in force. Wi-Fi draws far more than all of this saves.
 - **The companion repeats for others:** no radio RX sleep.
 - **A PC on the USB port:** no light sleep and no idle sleep (light sleep cuts the USB link).
+
+## `ble.tune`: the pace of the Bluetooth link
+
+With the switch on, the radio asks the phone for a slow link while nothing is said (60 ms between
+link events, one may be skipped) and a fast one while the app syncs (15 ms). The link starts fast
+when it is secured, goes slow after 2 seconds without a frame from the app, and fast again when
+the app sends 3 frames with less than 2 seconds between them. Only frames from the app count.
+While no phone is connected the radio advertises every 200 ms instead of every 20 to 40. It is a
+request: a phone may decline it, and then its own timing stays. Off: the link is as MeshCore
+leaves it, and nothing is asked. From IoTThinks' PowerSaving 18 (the tuning by jhuebert), with
+its numbers; the rule is `src/helpers/BleLinkPace.h`.
 
 ## ESP32: what the chip needs
 

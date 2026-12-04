@@ -1,6 +1,9 @@
 #pragma once
 
 #include "../BaseSerialInterface.h"
+#ifdef LOU_COMPANION
+  #include "../BleLinkPace.h"
+#endif
 #include <BLEDevice.h>
 #include <BLEServer.h>
 #include <BLEUtils.h>
@@ -34,6 +37,14 @@ class SerialBLEInterface : public BaseSerialInterface, BLESecurityCallbacks, BLE
 
   void clearBuffers();
 
+#ifdef LOU_COMPANION
+  // lou: the `ble.tune` power switch (helpers/BleLinkPace.h decides, this asks the phone).
+  BleLinkPace _pace;
+  bool _tune = false;
+  uint8_t _peer_bda[6] = {};
+  void askPace(bool fast);
+#endif
+
 protected:
   // BLESecurityCallbacks methods
   uint32_t onPassKeyRequest() override;
@@ -52,6 +63,11 @@ protected:
   void onWrite(BLECharacteristic* pCharacteristic, esp_ble_gatts_cb_param_t* param) override;
 
 public:
+#ifdef LOU_COMPANION
+  // Slow link while idle, fast while the app syncs, and slower advertising. Off: as MeshCore.
+  void setLinkTuning(bool on);
+#endif
+
   SerialBLEInterface() {
     pServer = NULL;
     pService = NULL;

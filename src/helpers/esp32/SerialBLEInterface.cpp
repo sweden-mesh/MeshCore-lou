@@ -95,6 +95,9 @@ void SerialBLEInterface::onConnect(BLEServer* pServer) {
 void SerialBLEInterface::onConnect(BLEServer* pServer, esp_ble_gatts_cb_param_t *param) {
   BLE_DEBUG_PRINTLN("onConnect(), conn_id=%d, mtu=%d", param->connect.conn_id, pServer->getPeerMTU(param->connect.conn_id));
   last_conn_id = param->connect.conn_id;
+#ifdef LOU_COMPANION
+  memcpy(_peer_bda, param->connect.remote_bda, sizeof(_peer_bda));
+#endif
 }
 
 void SerialBLEInterface::onMtuChanged(BLEServer* pServer, esp_ble_gatts_cb_param_t* param) {
@@ -212,6 +215,9 @@ size_t SerialBLEInterface::checkRecvFrame(uint8_t dest[]) {
   if (xQueueReceive(recv_queue, &frame, 0) == pdTRUE) {
     memcpy(dest, frame.buf, frame.len);
     BLE_DEBUG_PRINTLN("readBytes: sz=%d, hdr=%d", (uint32_t) frame.len, (uint32_t) dest[0]);
+#ifdef LOU_COMPANION
+    if (_pace.onFrameFromApp(millis()) && _tune) askPace(true);   // the app is syncing
+#endif
     return frame.len;
   }
 
@@ -225,7 +231,14 @@ size_t SerialBLEInterface::checkRecvFrame(uint8_t dest[]) {
       //pServer->getAdvertising()->setMaxInterval(1000);
 
       adv_restart_time = millis() + ADVERT_RESTART_DELAY;
+#ifdef LOU_COMPANION
+      _pace.onDisconnected();
+#endif
     } else {
+#ifdef LOU_COMPANION
+      // Secured: asked only now, so that the request cannot be dropped in the middle of pairing.
+      if (_pace.onSecured(millis()) && _tune) askPace(true);
+#endif
       BLE_DEBUG_PRINTLN("SerialBLEInterface -> stopping advertising");
       BLE_DEBUG_PRINTLN("SerialBLEInterface -> connecting...");
       // connecting
@@ -243,8 +256,31 @@ size_t SerialBLEInterface::checkRecvFrame(uint8_t dest[]) {
     }
     adv_restart_time = 0;
   }
+#ifdef LOU_COMPANION
+  if (_pace.poll(millis()) && _tune) askPace(false);   // quiet for a while: the slow link
+#endif
   return 0;
 }
+
+#ifdef LOU_COMPANION
+// A request: the phone may decline it, and then its own timing stays.
+void SerialBLEInterface::askPace(bool fast) {
+  if (pServer == NULL) return;
+  BleConnAsk ask = blePaceAsk(fast);
+  pServer->updateConnParams(_peer_bda, ask.min_interval, ask.max_interval, ask.latency, ask.timeout);
+}
+
+void SerialBLEInterface::setLinkTuning(bool on) {
+  if (on == _tune || pServer == NULL) return;
+  _tune = on;
+  // Advertising: used from the next time it starts. 0x20 to 0x40 are the Bluetooth library's own.
+  uint16_t slow = blePaceUnits(BLE_PACE_ADV_MS, 625);
+  pServer->getAdvertising()->setMinInterval(on ? slow : 0x20);
+  pServer->getAdvertising()->setMaxInterval(on ? slow : 0x40);
+  // Switched while a phone is linked: the pace it is at now, or the quick link when switched off.
+  if (_pace.linked()) askPace(on ? _pace.fast() : true);
+}
+#endif
 
 bool SerialBLEInterface::isConnected() const {
   return deviceConnected;  //pServer != NULL && pServer->getConnectedCount() > 0;

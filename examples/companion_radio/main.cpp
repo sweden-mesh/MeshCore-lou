@@ -383,6 +383,9 @@ void loop() {
   #endif
     companion_power.loop(the_mesh.getNodePrefs()->lou_power, wifi_on, the_mesh.getNodePrefs()->isRepeatEn(),
                          !the_mesh.hasPendingWork() && !interface_manager.isWriteBusy());
+  #if defined(BLE_PIN_CODE)
+    bluetooth_interface.setLinkTuning((companion_power.inForce() & POWER_SW_BLE_TUNE) != 0);
+  #endif
   }
 #endif
 
