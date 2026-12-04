@@ -9,8 +9,7 @@
 #endif
 
 #ifdef DISPLAY_CLASS
-  #include "UITask.h"
-  static UITask ui_task(display);
+  // The UITask itself is the variant's (target.cpp) from MeshCore 1.19.
   static bool display_ready = false;
 #endif
 
@@ -52,7 +51,7 @@ void setup() {
   fast_rng.begin(radio_driver.getRngSeed());
 
   FILESYSTEM* fs;
-#if defined(NRF52_PLATFORM)
+#if defined(NRF52_PLATFORM) || defined(STM32_PLATFORM)
   InternalFS.begin();
   fs = &InternalFS;
   IdentityStore store(InternalFS, "");
@@ -94,7 +93,7 @@ void setup() {
 #ifdef WITH_MQTT_BRIDGE
     ui_task.setObserverPrefs(the_mesh.getObserverPrefs());
 #endif
-    ui_task.begin(the_mesh.getNodePrefs(), FIRMWARE_BUILD_DATE, FIRMWARE_VERSION);
+    ui_task.begin(the_mesh.getNodePrefs(), FIRMWARE_BUILD_DATE, FIRMWARE_VERSION, "< Room Server >");
 #ifdef DISPLAY_ACTIVITY_DASHBOARD
     ui_task.setActivityWindow(the_mesh.getActivityWindow());
 #endif

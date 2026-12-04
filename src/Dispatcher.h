@@ -130,6 +130,7 @@ typedef uint32_t  DispatcherAction;
 #ifndef RADIO_WATCHDOG_MS
   #define RADIO_WATCHDOG_MS  300000   // 5 minutes
 #endif
+#define ERR_EVENT_DIAG1             (1 << 8)    // role-specific error flag
 
 /**
  * \brief  The low-level task that manages detecting incoming Packets, and the queueing
