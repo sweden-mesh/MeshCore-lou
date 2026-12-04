@@ -664,7 +664,15 @@ uint8_t MyMesh::onContactRequest(const ContactInfo &contact, uint32_t sender_tim
       telemetry.reset();
       telemetry.addVoltage(TELEM_CHANNEL_SELF, (float)board.getBattMilliVolts() / 1000.0f);
       // query other sensors -- target specific
+      // lou: when the owner lets everyone ask for the position, everyone gets the rounded one; a
+      // contact allowed by name gets it exact (helpers/PositionRounding.h)
+      double exact_lat = sensors.node_lat, exact_lon = sensors.node_lon;
+      if (telemetryPositionRounded(_prefs.lou_pos_round, _prefs.telemetry_mode_loc == TELEM_MODE_ALLOW_ALL)) {
+        roundPosition(_prefs.lou_pos_round, &sensors.node_lat, &sensors.node_lon);
+      }
       sensors.querySensors(permissions, telemetry);
+      sensors.node_lat = exact_lat;
+      sensors.node_lon = exact_lon;
 
       float temperature = board.getMCUTemperature();
       if(!isnan(temperature)) { // Supported boards with built-in temperature sensor. ESP32-C3 may return NAN
@@ -2290,7 +2298,7 @@ bool MyMesh::handleCommand(const char* command, uint32_t sender_timestamp, char*
     status.region_state = _prefs.default_scope_auto;
     status.region_named = _prefs.default_scope_name[0] != 0;
     status.lowbatt_mv = _prefs.lou_lowbatt;
-    status.has = "power,lowbatt,region,block"
+    status.has = "power,lowbatt,region,block,privacy"
   #ifdef ENABLE_USB_INTERFACE
       ",usb"
   #endif
@@ -2299,6 +2307,25 @@ bool MyMesh::handleCommand(const char* command, uint32_t sender_timestamp, char*
   #endif
       ;
     louStatusLine(status, reply, 160);
+    return true;
+  }
+
+  // lou: position privacy (helpers/PositionRounding.h). `get pos.round`, `set pos.round off|100|500|1000`.
+  if (strcmp(command, "get pos.round") == 0) {
+    if (_prefs.lou_pos_round == 0) strcpy(reply, "> off"); else sprintf(reply, "> %u m", (unsigned)_prefs.lou_pos_round);
+    return true;
+  }
+  if (memcmp(command, "set pos.round ", 14) == 0) {
+    const char* value = &command[14];
+    uint32_t metres = strcmp(value, "off") == 0 ? 0 : strcmp(value, "100") == 0 ? 100 : strcmp(value, "500") == 0 ? 500 :
+                      strcmp(value, "1000") == 0 ? 1000 : 1;
+    if (!positionRoundingOk(metres)) {
+      strcpy(reply, "Error, use off, 100, 500 or 1000 (metres)");
+    } else {
+      _prefs.lou_pos_round = (uint16_t)metres;
+      savePrefs();
+      if (metres == 0) strcpy(reply, "> off"); else sprintf(reply, "> %u m", (unsigned)metres);
+    }
     return true;
   }
 

@@ -31,6 +31,7 @@ Any other companion answers `Unknown command`. (The firmware's version is the st
 |---|---|---|
 | `power` | `power`, `power off\|recommended\|extreme`, `set power.<switch> on\|off`, `set power.rx off\|on\|deep` | [companion-power.md](companion-power.md) |
 | `lowbatt` | `get lowbatt`, `set lowbatt <mV>\|off` | [companion-power.md](companion-power.md) |
+| `privacy` | `get pos.round`, `set pos.round off\|100\|500\|1000` | below |
 | `block` | `block`, `block key <hex>`, `block name <name>`, `block del <n>`, `block clear` | below |
 | `region` | none: the stock default-scope frames (`CMD_SET_DEFAULT_FLOOD_SCOPE` with the name `<auto>` to learn, a name to pin, empty to switch off) | [auto-scope-guide.md](auto-scope-guide.md) |
 | `usb` | none: the image also serves the app over USB serial; the connection that last connected or last sent a frame is the one answered | [fork.md](fork.md) |
@@ -48,6 +49,21 @@ Later releases add words. An app written for lou-22 shows nothing for a word it 
 5. Show `held` when it is not `-`: it is the answer to "I switched it on and nothing happened".
 6. Warn about the battery from 200 mV over `lowbatt` (the radio says the voltage in `get lowbatt`
    and in the stock battery frame).
+
+## Position privacy
+
+MeshCore's own two settings stay as they are and are set with the stock frames: whether adverts
+carry the position at all, and who may ask for it in telemetry (nobody, the contacts allowed one
+by one, everyone). `set pos.round` adds the middle: the position is moved to the centre of a
+square of 100, 500 or 1000 metres, always the same centre for the same square, so many adverts
+do not average back to the true place. Rounded:
+
+- the position in every advert the radio makes, also the card it exports of itself;
+- the position in telemetry when everyone may ask for it.
+
+Exact, whatever the rounding: telemetry to a contact the owner allowed by name, and what the app
+itself reads from the radio. Altitude is not rounded. An app that shows "where I am seen" should
+show the square, not the point.
 
 ## Blocked senders
 

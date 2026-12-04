@@ -76,6 +76,7 @@
 #include <helpers/WaitingMessages.h>
 #include <helpers/TwoCopies.h>
 #include <helpers/BlockList.h>
+#include <helpers/PositionRounding.h>
 #if defined(ESP32_PLATFORM) || defined(ESP32)
   #define POWER_FAMILY_HERE POWER_FAMILY_ESP32
 #elif defined(NRF52_PLATFORM)
@@ -126,6 +127,7 @@ public:
   void saveWaitingMessages();
   void loadWaitingMessages();
   // lou: the key and the settings in two copies each, looked at when the radio starts.
+  void advertPosition(double& lat, double& lon) override { roundPosition(_prefs.lou_pos_round, &lat, &lon); }
   bool loadIdentityFromTwoCopies();
   void keepPrefsInTwoCopies();
   // lou: what the main loop knows and the `lou` command reports.
