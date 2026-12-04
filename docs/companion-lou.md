@@ -31,6 +31,7 @@ Any other companion answers `Unknown command`. (The firmware's version is the st
 |---|---|---|
 | `power` | `power`, `power off\|recommended\|extreme`, `set power.<switch> on\|off`, `set power.rx off\|on\|deep` | [companion-power.md](companion-power.md) |
 | `lowbatt` | `get lowbatt`, `set lowbatt <mV>\|off` | [companion-power.md](companion-power.md) |
+| `sos` | `sos`, `sos <lat>,<lon>`, `sos clear` | below |
 | `privacy` | `get pos.round`, `set pos.round off\|100\|500\|1000` | below |
 | `block` | `block`, `block key <hex>`, `block name <name>`, `block del <n>`, `block clear` | below |
 | `region` | none: the stock default-scope frames (`CMD_SET_DEFAULT_FLOOD_SCOPE` with the name `<auto>` to learn, a name to pin, empty to switch off) | [auto-scope-guide.md](auto-scope-guide.md) |
@@ -49,6 +50,27 @@ Later releases add words. An app written for lou-22 shows nothing for a word it 
 5. Show `held` when it is not `-`: it is the answer to "I switched it on and nothing happened".
 6. Warn about the battery from 200 mV over `lowbatt` (the radio says the voltage in `get lowbatt`
    and in the stock battery frame).
+
+## An alarm on `#sos`
+
+| command | sends on the hashtag channel `#sos` | answer |
+|---|---|---|
+| `sos` | `!SOS 48.7758,9.1829 bat78%` with the radio's own GPS fix, `!SOS no GPS bat78%` without one | `> sent: !SOS ...` |
+| `sos <lat>,<lon>` | the same with the position the app hands over (the phone's) | `> sent: !SOS ...` |
+| `sos clear` | `!ALLCLEAR bat78%` | `> sent: !ALLCLEAR ...` |
+
+The text is FieldMesh's, so a FieldMesh radio that has the channel sounds its alarm, and theirs can
+be read here. The all-clear is lou's own; it does not contain `!SOS`, which FieldMesh takes for an
+alarm wherever it stands in a text. The position is the exact one whatever `pos.round` says, and
+never a guess: without a fix the radio holds now, and without one from the app, the alarm says
+`no GPS`. An app with a phone's position should always hand it over.
+
+Each command is one transmission of about half a second, flooded like any group message. A second
+alarm within a minute is refused (`Error, sent less than a minute ago, wait 42 s`); the all-clear
+has its own minute. The radio needs no channel set up to send. To **hear** alarms an app adds the
+hashtag channel `#sos` like any other and should notify on a text that contains `!SOS` there, and
+only there. An app must put the command behind a deliberate act (a hold, a confirmation): the
+radio sends at once.
 
 ## Position privacy
 

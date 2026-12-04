@@ -77,6 +77,7 @@
 #include <helpers/TwoCopies.h>
 #include <helpers/BlockList.h>
 #include <helpers/PositionRounding.h>
+#include <helpers/SosMessage.h>
 #if defined(ESP32_PLATFORM) || defined(ESP32)
   #define POWER_FAMILY_HERE POWER_FAMILY_ESP32
 #elif defined(NRF52_PLATFORM)
@@ -162,6 +163,8 @@ private:
   LowBattery _low_battery;
   QueueHandover _handover;            // the head of the queue stays until the app asks for the next
   BlockList _blocked;                 // senders whose chat messages are thrown away
+  SosLimiter _sos_limit, _sos_clear_limit;   // one alarm, one all-clear a minute
+  bool sendOnSosChannel(const char* text);
   void loadBlocked();
   void saveBlocked();
   bool _lou_pm = false, _lou_wifi = false, _lou_usb = false, _lou_gps = false;

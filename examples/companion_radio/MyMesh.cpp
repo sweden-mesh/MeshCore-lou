@@ -2298,7 +2298,7 @@ bool MyMesh::handleCommand(const char* command, uint32_t sender_timestamp, char*
     status.region_state = _prefs.default_scope_auto;
     status.region_named = _prefs.default_scope_name[0] != 0;
     status.lowbatt_mv = _prefs.lou_lowbatt;
-    status.has = "power,lowbatt,region,block,privacy"
+    status.has = "power,lowbatt,region,block,privacy,sos"
   #ifdef ENABLE_USB_INTERFACE
       ",usb"
   #endif
@@ -2307,6 +2307,57 @@ bool MyMesh::handleCommand(const char* command, uint32_t sender_timestamp, char*
   #endif
       ;
     louStatusLine(status, reply, 160);
+    return true;
+  }
+
+  // lou: an alarm on #sos (helpers/SosMessage.h). `sos`, `sos <lat>,<lon>`, `sos clear`.
+  // Each is one transmission, sent because the owner asked for it; at most one a minute.
+  if (strcmp(command, "sos") == 0 || memcmp(command, "sos ", 4) == 0) {
+  #ifndef BATT_MIN_MILLIVOLTS
+    #define BATT_MIN_MILLIVOLTS 3000
+  #endif
+  #ifndef BATT_MAX_MILLIVOLTS
+    #define BATT_MAX_MILLIVOLTS 4200
+  #endif
+    const char* rest = command[3] ? &command[4] : "";
+    bool clear = strcmp(rest, "clear") == 0;
+    SosLimiter& limiter = clear ? _sos_clear_limit : _sos_limit;
+    uint32_t now = millis();
+    int pct = sosBatteryPercent(board.getBattMilliVolts(), BATT_MIN_MILLIVOLTS, BATT_MAX_MILLIVOLTS);
+    char text[SOS_TEXT_MAX];
+    if (clear) {
+      sosAllClearText(pct, text, sizeof(text));
+    } else {
+      // The exact position, never the rounded one. The app's, when it hands one over; else the
+      // radio's own, and only from a fix it holds now: a place set by hand long ago is not where
+      // the owner is.
+      double lat = 0, lon = 0;
+      bool has = false;
+      if (rest[0]) {
+        if (!sosParsePosition(rest, &lat, &lon)) {
+          strcpy(reply, "Error, use: sos | sos <lat>,<lon> | sos clear");
+          return true;
+        }
+        has = true;
+      } else {
+        LocationProvider* gps = sensors.getLocationProvider();
+        if (_prefs.gps_enabled && gps != NULL && gps->isValid()) {
+          lat = sensors.node_lat;
+          lon = sensors.node_lon;
+          has = true;
+        }
+      }
+      sosText(has, lat, lon, pct, text, sizeof(text));
+    }
+    uint32_t wait = limiter.waitSeconds(now);
+    if (wait > 0) {
+      sprintf(reply, "Error, sent less than a minute ago, wait %u s", (unsigned)wait);
+    } else if (!sendOnSosChannel(text)) {
+      strcpy(reply, "Error, not sent");
+    } else {
+      limiter.sent(now);
+      sprintf(reply, "> sent: %s", text);
+    }
     return true;
   }
 
@@ -2957,6 +3008,17 @@ void MyMesh::keepPrefsInTwoCopies() {
   } else if (_store->loadBackupPrefs(_prefs)) {
     _store->copyPrefs(false);
   }
+}
+
+// One group message on the hashtag channel #sos. Its key comes from its name, as every hashtag
+// channel's does, so nothing has to be set up on the radio to send; to hear others' alarms the
+// app adds the channel like any other.
+bool MyMesh::sendOnSosChannel(const char* text) {
+  mesh::GroupChannel channel;
+  memset(&channel, 0, sizeof(channel));
+  mesh::Utils::sha256(channel.secret, 16, (const uint8_t*)SOS_CHANNEL_NAME, strlen(SOS_CHANNEL_NAME));
+  mesh::Utils::sha256(channel.hash, sizeof(channel.hash), channel.secret, 16);
+  return sendGroupMessage(getRTCClock()->getCurrentTimeUnique(), channel, _prefs.node_name, text, strlen(text));
 }
 
 void MyMesh::loadBlocked() {

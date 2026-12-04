@@ -1,0 +1,82 @@
+#pragma once
+#include <stdint.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+
+// An alarm a companion sends on the hashtag channel #sos (lou-22). The text is FieldMesh's, so a
+// FieldMesh radio that has the channel sounds its alarm on it, and a lou radio reads theirs:
+//
+//   !SOS 48.7758,9.1829 bat78%      with a position
+//   !SOS no GPS bat78%              without one
+//   !ALLCLEAR bat78%                lou's own: the alarm is over
+//
+// FieldMesh takes any text with "!SOS" in it for an alarm, so the all-clear must not contain it.
+// The position in an alarm is the exact one, whatever the owner chose to round for adverts: an
+// alarm is the one message where the true place is the point. A position that is not known is
+// never guessed: a wrong place sends help the wrong way.
+//
+// Pure; pinned by test/test_sos_message.
+
+#define SOS_CHANNEL_NAME      "#sos"
+#define SOS_TEXT_MAX          48
+#define SOS_MIN_GAP_MILLIS    60000UL    // between two alarms of one radio: an alarm is one message
+
+// Battery as FieldMesh writes it: 0 to 100 between the board's empty and full voltages.
+static inline int sosBatteryPercent(int millivolts, int empty_mv, int full_mv) {
+  if (full_mv <= empty_mv) return 0;
+  int pct = ((millivolts - empty_mv) * 100) / (full_mv - empty_mv);
+  return pct < 0 ? 0 : pct > 100 ? 100 : pct;
+}
+
+static inline bool sosPositionOk(double lat, double lon) {
+  if (!(lat >= -90.0 && lat <= 90.0 && lon >= -180.0 && lon <= 180.0)) return false;   // also refuses not-a-number
+  return !(lat == 0.0 && lon == 0.0);   // 0, 0 is how MeshCore says "no position"
+}
+
+// The alarm's text. Returns its length.
+static inline int sosText(bool has_position, double lat, double lon, int battery_pct, char* out, size_t max_len) {
+  if (has_position && sosPositionOk(lat, lon)) {
+    return snprintf(out, max_len, "!SOS %.4f,%.4f bat%d%%", lat, lon, battery_pct);
+  }
+  return snprintf(out, max_len, "!SOS no GPS bat%d%%", battery_pct);
+}
+
+static inline int sosAllClearText(int battery_pct, char* out, size_t max_len) {
+  return snprintf(out, max_len, "!ALLCLEAR bat%d%%", battery_pct);
+}
+
+// A position an app hands over with the command: "57.1234,14.5678". False for anything else.
+static inline bool sosParsePosition(const char* text, double* lat, double* lon) {
+  const char* comma = strchr(text, ',');
+  if (comma == NULL || comma == text || comma[1] == 0) return false;
+  for (const char* c = text; *c; c++) {
+    bool ok = (*c >= '0' && *c <= '9') || *c == '.' || *c == '-' || *c == ',';
+    if (!ok || (*c == ',' && c != comma)) return false;
+  }
+  char first[20];
+  size_t n = (size_t)(comma - text);
+  if (n >= sizeof(first)) return false;
+  memcpy(first, text, n);
+  first[n] = 0;
+  double a = atof(first), b = atof(comma + 1);
+  if (!sosPositionOk(a, b)) return false;
+  *lat = a;
+  *lon = b;
+  return true;
+}
+
+// One alarm is one message. A second within a minute is refused: a nervous thumb, an app that
+// retries, a button that bounces. The all-clear has its own minute.
+class SosLimiter {
+  uint32_t _last = 0;
+  bool _sent = false;
+public:
+  // Seconds still to wait, 0 when one may be sent now.
+  uint32_t waitSeconds(uint32_t now) const {
+    if (!_sent) return 0;
+    uint32_t since = now - _last;   // right across the 49-day wrap of the millisecond clock
+    return since >= SOS_MIN_GAP_MILLIS ? 0 : (SOS_MIN_GAP_MILLIS - since + 999) / 1000;
+  }
+  void sent(uint32_t now) { _last = now; _sent = true; }
+};
