@@ -66,7 +66,7 @@ void BaseChatMesh::bootstrapRTCfromContacts() {
   // contacts were all stamped decades ahead, and its clock went there again at every start.
   const uint32_t build = rtcBuildDayEpoch(__DATE__);
   for (int i = 0; i < num_contacts; i++) {
-    if (contacts[i].lastmod > latest && rtcTimePlausible(contacts[i].lastmod, build)) {
+    if (contacts[i].lastmod > latest && rtcStampTellsTheTime(contacts[i].lastmod, build)) {
       latest = contacts[i].lastmod;
     }
   }

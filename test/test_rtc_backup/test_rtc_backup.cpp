@@ -82,6 +82,22 @@ TEST(RtcPlausible, TheTimesFoundOnTheHeltecAreNot) {
   EXPECT_TRUE(rtcTimePlausible(RTC_BACKUP_TIME_MAX - 1, 0)) << "with no build day only that limit holds";
 }
 
+TEST(RtcStamp, AStampThatCannotBeATimeBecomesTheEarliestAndNeverZero) {
+  EXPECT_EQ(NOW, rtcStampOrEarliest(NOW, BUILD));
+  EXPECT_EQ(RTC_BACKUP_TIME_MIN, rtcStampOrEarliest(3226452848UL, BUILD));
+  EXPECT_NE(0u, rtcStampOrEarliest(0xFFFFFFFFUL, BUILD)) << "the contact listing leaves out a contact stamped 0";
+  EXPECT_EQ(0u, rtcStampOrEarliest(0, BUILD)) << "a stamp of 0 was 0 before and stays";
+}
+
+TEST(RtcStamp, OnlyAnObservedTimeSetsTheClock) {
+  EXPECT_TRUE(rtcStampTellsTheTime(NOW, BUILD));
+  EXPECT_FALSE(rtcStampTellsTheTime(3226452848UL, BUILD));
+  EXPECT_FALSE(rtcStampTellsTheTime(RTC_BACKUP_TIME_MIN, BUILD)) << "a mended stamp is no observed time";
+  EXPECT_TRUE(rtcStampTellsTheTime(RTC_BACKUP_TIME_MIN + 1, BUILD));
+  EXPECT_FALSE(rtcStampTellsTheTime(1715770351UL, BUILD)) << "before the firmware's earliest: the clock would go back";
+  EXPECT_FALSE(rtcStampTellsTheTime(0, BUILD));
+}
+
 int main(int argc, char** argv) {
   ::testing::InitGoogleTest(&argc, argv);
   return RUN_ALL_TESTS();

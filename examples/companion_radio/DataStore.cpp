@@ -338,8 +338,9 @@ File file = openRead(_getContactsChannelsFS(), "/contacts3");
         if (!success) break; // EOF
 
         // lou: a change stamp that cannot be a time (a clock that was once decades ahead) is
-        // taken for no stamp, so an app's "contacts changed since" sees later changes again.
-        if (!rtcTimePlausible(c.lastmod, rtcBuildDayEpoch(__DATE__))) c.lastmod = 0;
+        // set to the firmware's own earliest time, so an app's "contacts changed since" sees
+        // later changes again. Not to 0: the listing leaves out a contact stamped 0.
+        c.lastmod = rtcStampOrEarliest(c.lastmod, rtcBuildDayEpoch(__DATE__));
 
         c.id = mesh::Identity(pub_key);
         if (!host->onContactLoaded(c)) full = true;

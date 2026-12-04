@@ -49,6 +49,19 @@ static inline bool rtcTimePlausible(uint32_t time, uint32_t build) {
   return build == 0 || time <= build + RTC_PLAUSIBLE_AFTER_BUILD_SECS;
 }
 
+// A stored change stamp as it may be kept: itself when it can be a time, else the earliest time
+// the firmware knows (never 0, which MeshCore's contact listing takes for "leave out").
+static inline uint32_t rtcStampOrEarliest(uint32_t stamp, uint32_t build) {
+  return rtcTimePlausible(stamp, build) ? stamp : RTC_BACKUP_TIME_MIN;
+}
+
+// Whether a stored stamp says anything about the present: a plausible time later than the
+// firmware's own earliest. The earliest itself is what a mended stamp is set to, and what an
+// unset clock counts up from: neither is a time anybody observed.
+static inline bool rtcStampTellsTheTime(uint32_t stamp, uint32_t build) {
+  return stamp > RTC_BACKUP_TIME_MIN && rtcTimePlausible(stamp, build);
+}
+
 // The compiler's __DATE__ ("Dec  4 2026") as epoch seconds at that day's midnight UTC, 0 when it
 // cannot be read.
 static inline uint32_t rtcBuildDayEpoch(const char* date) {
