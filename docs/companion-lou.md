@@ -92,7 +92,7 @@ on a radio with neither the settings do nothing.
 | `set quiet.hours 22:00-07:00\|off` | silent between two times of the local day, also across midnight |
 
 Both are off until switched on. Local time is the radio's clock plus its time zone setting
-(`set tz`), so an app that sets quiet hours should set the time zone too; on a radio whose clock
+(`set tz.offset <hours>`, answered `OK`), so an app that sets quiet hours should set the time zone too; on a radio whose clock
 was never set there are no quiet hours. Only the sound is held back: the message is kept and
 shown as always. The stock mute is untouched and wins: a muted buzzer is silent whatever these say.
 
