@@ -18,6 +18,54 @@ USB, and Wi-Fi on the boards where MeshCore puts it ([fork.md](fork.md)).
 | blocked senders | chat messages from up to 8 senders are thrown away | [companion-lou.md](companion-lou.md) |
 | two copies | the key and the settings each have a second copy | below |
 
+## What a radio does before anyone touches it
+
+"We are an addition": a lou companion flashed over a stock one behaves like the stock one except
+for the rows marked *on*.
+
+| addition | from the start | switched with |
+|---|---|---|
+| auto region | *on*, unless the owner has set a default region | the app's default-region setting |
+| power saving | off; *recommended* on a chip family once its bench has passed | `power off\|recommended\|extreme`, `set power.<switch>` |
+| low-battery power-off | *on* at 3.30 V, with a warning from 3.50 V | `set lowbatt <mV>\|off` |
+| waiting messages kept | *on* | nothing |
+| two copies of key and settings | *on* | nothing |
+| Bluetooth and USB in one image | *on*; Wi-Fi off until an SSID is set | `set wifi.ssid`, `set wifi.pwd` |
+| blocked senders | none | `block key\|name\|del\|clear` |
+| position rounding | off (exact) | `set pos.round off\|100\|500\|1000` |
+| an alarm on `#sos` | sent only on the command | `sos`, `sos <lat>,<lon>`, `sos clear` |
+| quieter notifications | off | `set quiet.app`, `set quiet.hours` |
+| resends by the radio | off (0) | `set resend 0..5` |
+
+`lou` answers with one line that says which of these an image has (`has=`) and how they stand.
+
+## What it costs in flash and memory
+
+Measured 2026-12-04, Bluetooth companion image per board. *Stock* is MeshCore 1.19.0 as merged
+(commit 9c0f9b8b, built unchanged); *lou* is this branch at 0bb012f8 built as
+`scripts/build-matrix.sh -k companion` builds it (`-DLOU_COMPANION=1 -DENABLE_USB_INTERFACE=1`,
+the Heltec V4 on lou's own ESP32 core). Bytes.
+
+| board | flash stock | flash lou | more | of the flash | RAM stock | RAM lou | more |
+|---|---|---|---|---|---|---|---|
+| Heltec V4 (ESP32-S3) | 1 713 713 | 1 744 709 | +30 996 | 26.6 % | 197 048 | 199 336 | +2 288 |
+| RAK 4631 (nRF52840) | 520 896 | 534 960 | +14 064 | 75.1 % | 150 280 | 152 368 | +2 088 |
+| Seeed T1000-E (nRF52840) | 347 660 | 367 212 | +19 552 | 51.8 % | 145 940 | 148 020 | +2 080 |
+| LilyGo T-Echo Card (nRF52840) | 389 368 | 408 312 | +18 944 | 57.3 % | 147 672 | 149 752 | +2 080 |
+
+The T1000-E and the T-Echo Card grow more than the RAK 4631 because the USB connection comes into
+their Bluetooth image; the RAK's stock image has more of it already. RAM is the image's static
+memory, of which about 0.7 KB is the four messages the radio may be trying again. The RAK 4631 is
+the tightest of the four at 75 % of its flash; no board of the 93 has been found that does not
+fit, and not all 93 have been built at this commit.
+
+## What has not been run
+
+Everything on this page is pinned by host tests (963 at this commit) and compiles for the boards
+above. None of it has run on a radio yet: no current has been measured, no message has been
+received in light sleep, no alarm has gone out, no buzzer has stayed silent. The bench is next,
+and its results go in [companion-power.md](companion-power.md) and here.
+
 ## Two copies of the key and the settings
 
 A companion's key is who it is to everyone it has talked to: a radio that loses it comes back as a

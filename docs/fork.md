@@ -31,7 +31,8 @@ ruling 2026-11-25). A node without Wi-Fi is updated by cable or Bluetooth and si
 file.
 
 Every Observer image also carries signed pull OTA; a core image has none. Room-server images are not
-built (TODO 22a ruling 14). Companion images are built from lou-22, on the core base: one per board
+built (TODO 22a ruling 14). Companion images ([companion.md](companion.md): what a lou companion adds, its defaults and
+its cost in flash) are built from lou-22, on the core base: one per board
 in `scripts/boards-companion.txt`, combination `co`, by `scripts/build-matrix.sh -k companion`. A
 companion's version is `<MeshCore version>-<revision>` (`v1.19.0-lou-22`), without the MCU and the
 combination a repeater's has: the app is shown 20 characters of it. A companion image serves
