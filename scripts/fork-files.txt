@@ -83,6 +83,7 @@ scripts/boards-core.txt
 scripts/build-matrix.sh
 scripts/check-build-matrix.sh
 test/data/build-matrix-core.txt
+test/data/build-matrix-companion.txt
 test/data/build-matrix-observer.txt
 scripts/manifest.py
 test/data/manifest-lou-14-example.json
