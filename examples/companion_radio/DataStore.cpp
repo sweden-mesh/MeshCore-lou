@@ -209,6 +209,9 @@ File DataStore::openRead(FILESYSTEM* fs, const char* filename) {
 }
 
 bool DataStore::removeFile(const char* filename) {
+  // lou: asked first. Removing a file that is not there makes the ESP32 core print an error line
+  // on the serial port, which a companion's app reads frames from.
+  if (!_fs->exists(filename)) return false;
   return _fs->remove(filename);
 }
 

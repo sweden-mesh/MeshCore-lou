@@ -177,7 +177,7 @@ for combo in $COMBOS; do
     # nRF52 core does not compile.
     if [ "$KIND" = companion ]; then
       quiet=""
-      extra=" -UMESH_DEBUG -UMESH_PACKET_LOGGING -UBLE_DEBUG_LOGGING -UWIFI_DEBUG_LOGGING -UETHERNET_DEBUG_LOGGING -UBRIDGE_DEBUG -UGPS_NMEA_DEBUG"
+      extra=" -UMESH_DEBUG -UMESH_PACKET_LOGGING -UBLE_DEBUG_LOGGING -UWIFI_DEBUG_LOGGING -UETHERNET_DEBUG_LOGGING -UBRIDGE_DEBUG -UGPS_NMEA_DEBUG -DCORE_DEBUG_LEVEL=0"
     fi
     case " $NO_LADDER " in *" $variant "*) extra="$extra -DNO_FORK_LADDER=1" ;; esac
     case " $NO_UPKEEP " in *" $variant "*) extra="$extra -DNO_FORK_UPKEEP=1" ;; esac

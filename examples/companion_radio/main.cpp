@@ -281,6 +281,9 @@ void setup() {
 #endif
 
 #ifdef HAS_ESP_MDNS
+  // lou: only with Wi-Fi in use. Started without it, mDNS fails and the core prints an error
+  // line on the serial port.
+  if (wifi_enabled && wifi_ssid[0]) {
   const char* nodeName = the_mesh.getNodeName();
 
   // "meshcore_" prefix + sanitized node name, capped at 63 chars (max DNS label length)
@@ -307,6 +310,7 @@ void setup() {
     MDNS.addServiceTxt("meshcore", "tcp", "protocol-version", (const char*)protocol);
     MDNS.addServiceTxt("meshcore", "tcp", "build-date", __DATE__);
     MDNS.addServiceTxt("meshcore", "tcp", "build-time", __TIME__);
+  }
   }
 #endif
 
