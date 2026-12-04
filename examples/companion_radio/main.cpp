@@ -20,6 +20,10 @@ static uint32_t _atoi(const char* sp) {
 // interface manager
 #include <helpers/MultiSerialInterface.h>
 MultiSerialInterface interface_manager;
+#if defined(LOU_COMPANION) && defined(ESP32)
+  #include <helpers/esp32/CompanionPowerEsp32.h>
+  CompanionPowerEsp32 companion_power;
+#endif
 
 // include bluetooth interface
 #if defined(BLE_PIN_CODE)
@@ -368,6 +372,19 @@ void loop() {
     board.sleep(0); // nrf ignores seconds param, sleeps whenever possible
 #endif
   }
+
+#if defined(LOU_COMPANION) && defined(ESP32)
+  {
+    // lou: the power switches drive the chip (docs/companion-power.md)
+  #ifdef ENABLE_WIFI_INTERFACE
+    bool wifi_on = wifi_enabled && wifi_ssid[0];
+  #else
+    bool wifi_on = false;
+  #endif
+    companion_power.loop(the_mesh.getNodePrefs()->lou_power, wifi_on, the_mesh.getNodePrefs()->isRepeatEn(),
+                         !the_mesh.hasPendingWork() && !interface_manager.isWriteBusy());
+  }
+#endif
 
 #ifdef ENABLE_WIFI_INTERFACE
   if (wifi_enabled) {

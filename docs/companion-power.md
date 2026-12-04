@@ -4,8 +4,9 @@ A lou companion has one switch per power-saving feature and three profiles that 
 is the reference for the console commands; an app sends them over the companion protocol's console
 frame (`CMD_RUN_CLI_COMMAND`, protocol 14 and later).
 
-**State of the work:** the settings, the profiles and the commands are in. The features themselves
-are added one by one after this; until then a switch is stored and shown and changes nothing.
+**State of the work:** the settings, the profiles and the commands are in, and the ESP32 switches
+`cpu`, `ble.sleep` and `light` drive the chip. The other switches are stored and shown and change
+nothing yet.
 
 ## Commands
 
@@ -53,6 +54,17 @@ The switches say what the owner wants; three things hold them back:
 - **Wi-Fi on:** nothing is in force. Wi-Fi draws far more than all of this saves.
 - **The companion repeats for others:** no radio RX sleep.
 - **A PC on the USB port:** no light sleep and no idle sleep (light sleep cuts the USB link).
+
+## ESP32: what the chip needs
+
+`cpu`, `light` and the real gain of `ble.sleep` need power management compiled into the Arduino
+core (`CONFIG_PM_ENABLE`). The stock core has it off: the firmware asks, is refused, and leaves
+the processor alone (`CompanionPowerEsp32::supported()` is false). lou's ESP32 companion images
+are to be built with a core of our own that has it on. With it, the processor runs between 10
+and 80 MHz, and automatic light sleep is used only on boards whose USB port is the chip's own
+(Heltec V4, Xiao S3 and C3); on a board with a USB bridge (Heltec V3) `light` changes nothing.
+While `cpu` or `light` is in force the main loop rests 10 ms whenever the mesh and the app link
+have nothing waiting, which is what lets the chip slow down.
 
 Stored as one number, `lou_pwr`, in the companion object of the settings file. The rules are in
 `src/helpers/CompanionPower.h` and pinned by `test/test_companion_power`.

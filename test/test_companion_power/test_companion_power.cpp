@@ -197,6 +197,55 @@ TEST(PowerInForce, WithNothingSpecialItIsTheSwitches) {
   EXPECT_EQ(0, powerInForce(0, ESP, QUIET)) << "untouched and not benched: off";
 }
 
+TEST(PowerEsp32, NothingInForceLeavesTheChipAsItWas) {
+  PowerEsp32Plan p = powerEsp32Plan(0, true, 240);
+  EXPECT_EQ(240, p.max_mhz);
+  EXPECT_EQ(240, p.min_mhz);
+  EXPECT_FALSE(p.light_sleep);
+  EXPECT_FALSE(p.bt_modem_sleep);
+  EXPECT_FALSE(p.yield_when_idle);
+}
+
+TEST(PowerEsp32, ScalingRunsBetweenTenAndEighty) {
+  PowerEsp32Plan p = powerEsp32Plan(POWER_SW_CPU, false, 240);
+  EXPECT_EQ(80, p.max_mhz);
+  EXPECT_EQ(10, p.min_mhz);
+  EXPECT_TRUE(p.yield_when_idle);
+  EXPECT_FALSE(p.light_sleep);
+}
+
+TEST(PowerEsp32, ScalingNeverRaisesABoardThatRunsSlower) {
+  PowerEsp32Plan p = powerEsp32Plan(POWER_SW_CPU, false, 40);
+  EXPECT_EQ(40, p.max_mhz);
+  EXPECT_EQ(10, p.min_mhz);
+}
+
+TEST(PowerEsp32, LightSleepOnlyWhereTheUsbIsTheChipsOwn) {
+  EXPECT_TRUE(powerEsp32Plan(POWER_SW_LIGHT, true, 80).light_sleep);
+  PowerEsp32Plan bridge = powerEsp32Plan(POWER_SW_LIGHT, false, 80);
+  EXPECT_FALSE(bridge.light_sleep);
+  EXPECT_FALSE(bridge.yield_when_idle) << "nothing to yield for";
+  PowerEsp32Plan alone = powerEsp32Plan(POWER_SW_LIGHT, true, 80);
+  EXPECT_EQ(80, alone.max_mhz);
+  EXPECT_EQ(80, alone.min_mhz) << "light sleep without scaling leaves the speed alone";
+  EXPECT_TRUE(alone.yield_when_idle);
+}
+
+TEST(PowerEsp32, BluetoothModemSleepIsItsOwnSwitch) {
+  PowerEsp32Plan p = powerEsp32Plan(POWER_SW_BLE_SLEEP, true, 80);
+  EXPECT_TRUE(p.bt_modem_sleep);
+  EXPECT_FALSE(p.yield_when_idle);
+  EXPECT_FALSE(powerEsp32Plan(POWER_SW_CPU | POWER_SW_LIGHT, true, 80).bt_modem_sleep);
+}
+
+TEST(PowerEsp32, APlanIsAppliedOnlyWhenItChanges) {
+  PowerEsp32Plan a = powerEsp32Plan(POWER_SW_CPU, true, 240), b = powerEsp32Plan(POWER_SW_CPU | POWER_SW_GPS, true, 240);
+  EXPECT_TRUE(powerEsp32PlanSame(a, b)) << "a switch the chip does not serve changes nothing";
+  EXPECT_FALSE(powerEsp32PlanSame(a, powerEsp32Plan(POWER_SW_CPU | POWER_SW_LIGHT, true, 240)));
+  EXPECT_FALSE(powerEsp32PlanSame(a, powerEsp32Plan(POWER_SW_CPU | POWER_SW_BLE_SLEEP, true, 240)));
+  EXPECT_FALSE(powerEsp32PlanSame(a, powerEsp32Plan(0, true, 240)));
+}
+
 int main(int argc, char** argv) {
   ::testing::InitGoogleTest(&argc, argv);
   return RUN_ALL_TESTS();

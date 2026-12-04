@@ -115,6 +115,35 @@ static inline bool powerSuspended(uint16_t stored, PowerFamily family, const Pow
   return now.wifi_active && powerSwitches(stored, family) != 0;
 }
 
+// --- ESP32: what the chip's power management is asked for --------------------------------------
+// From IoTThinks' PowerSaving 18 (PowerSaving.cpp, by Kevin Le): the processor scales between
+// 10 and 80 MHz (Bluetooth needs 80 at its peaks), and automatic light sleep is used only on
+// boards whose USB is the chip's own (hardware CDC): on a board with a UART bridge it loses
+// serial input. [base_mhz] is what the board ran at before anything was asked.
+struct PowerEsp32Plan {
+  uint16_t max_mhz;
+  uint16_t min_mhz;
+  bool light_sleep;
+  bool bt_modem_sleep;
+  bool yield_when_idle;   // the loop must block for the idle task, or neither scaling nor sleep happens
+};
+#define POWER_ESP32_MAX_MHZ 80
+#define POWER_ESP32_MIN_MHZ 10
+static inline PowerEsp32Plan powerEsp32Plan(uint16_t in_force, bool hw_usb_cdc, uint16_t base_mhz) {
+  PowerEsp32Plan plan;
+  bool cpu = (in_force & POWER_SW_CPU) != 0;
+  plan.max_mhz = cpu && base_mhz > POWER_ESP32_MAX_MHZ ? POWER_ESP32_MAX_MHZ : base_mhz;
+  plan.min_mhz = cpu && base_mhz > POWER_ESP32_MIN_MHZ ? POWER_ESP32_MIN_MHZ : base_mhz;
+  plan.light_sleep = (in_force & POWER_SW_LIGHT) != 0 && hw_usb_cdc;
+  plan.bt_modem_sleep = (in_force & POWER_SW_BLE_SLEEP) != 0;
+  plan.yield_when_idle = cpu || plan.light_sleep;
+  return plan;
+}
+static inline bool powerEsp32PlanSame(const PowerEsp32Plan& a, const PowerEsp32Plan& b) {
+  return a.max_mhz == b.max_mhz && a.min_mhz == b.min_mhz && a.light_sleep == b.light_sleep &&
+         a.bt_modem_sleep == b.bt_modem_sleep;
+}
+
 // --- the console's words -------------------------------------------------------------------
 
 static inline const char* powerProfileName(PowerProfile p) {
