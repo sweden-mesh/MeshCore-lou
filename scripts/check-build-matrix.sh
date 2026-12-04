@@ -12,10 +12,23 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 if [ -f src/helpers/bridges/MQTTBridge.h ]; then BASE=observer; else BASE=core; fi
 EXPECTED=test/data/build-matrix-$BASE.txt
+COMPANION=test/data/build-matrix-companion.txt
 if [ "${1:-}" = "--update" ]; then
   REVISION=lou-14 bash scripts/build-matrix.sh -n > "$EXPECTED"
   echo "wrote $EXPECTED"
+  if [ "$BASE" = core ]; then
+    REVISION=lou-14 bash scripts/build-matrix.sh -k companion -n > "$COMPANION"
+    echo "wrote $COMPANION"
+  fi
   exit 0
+fi
+# The companion images (lou-22), built on the core base only.
+if [ "$BASE" = core ]; then
+  if diff -u "$COMPANION" <(REVISION=lou-14 bash scripts/build-matrix.sh -k companion -n); then
+    echo "build-matrix.sh plans $(wc -l < "$COMPANION") companion builds, as expected"
+  else
+    exit 1
+  fi
 fi
 if diff -u "$EXPECTED" <(REVISION=lou-14 bash scripts/build-matrix.sh -n); then
   echo "build-matrix.sh plans $(wc -l < "$EXPECTED") builds for $BASE, as expected"

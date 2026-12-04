@@ -30,9 +30,11 @@ and is given `asarrc`, and the feature it lacked starts switched off ([ota.md](o
 ruling 2026-11-25). A node without Wi-Fi is updated by cable or Bluetooth and simply takes the new
 file.
 
-Every Observer image also carries signed pull OTA; a core image has none. Room-server and
-companion images are not built (TODO 22a rulings 14, 23); a companion that learns its region from
-auto-scope is a test build today ([auto-scope-guide.md](auto-scope-guide.md)).
+Every Observer image also carries signed pull OTA; a core image has none. Room-server images are not
+built (TODO 22a ruling 14). Companion images are built from lou-22, on the core base: one per board
+in `scripts/boards-companion.txt`, combination `co`, by `scripts/build-matrix.sh -k companion`. A
+companion's version is `<MeshCore version>-<revision>` (`v1.19.0-lou-22`), without the MCU and the
+combination a repeater's has: the app is shown 20 characters of it.
 
 A core image also carries RX power saving, from IoTThinks' PowerSaving 18: the radio sleeps
 between short listening windows, off until `set radio.rxps` switches it on (on `fork/core`,

@@ -2,8 +2,12 @@
 # Build every combination of the fork's features for every board of this branch's base,
 # named so a web page and an OTA channel can find the right image (TODO 22a, rulings 8, 9).
 #
-#   scripts/build-matrix.sh [-c "ar rc arrc"] [-b "env ..."] [-r lou-14] [-o DIR] [-n]
+#   scripts/build-matrix.sh [-k companion] [-c "ar rc arrc"] [-b "env ..."] [-r lou-14] [-o DIR] [-n]
 #
+#   -k  kind: repeater (default) or companion. A companion image (lou-22) is one per board,
+#       combination `co`, boards from scripts/boards-companion.txt, built on the core base. Its
+#       version is <base version>-<revision> with no MCU or combination in it: the app is shown
+#       20 characters of it, so the name of the release must come first.
 #   -c  combinations, the codes as/ar/rc run together in that order. Default (lou-22, operator
 #       2026-12-02): asarrc, the one full image a board gets (each feature is off until a setting
 #       switches it on); on fork/core the boards in SMALL, which it does not fit, get asar and
@@ -40,9 +44,10 @@ set -uo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$ROOT"
 
-COMBOS="" BOARDS="" REV="${REVISION:-lou-14}" OUT=".pio/matrix" DRY=0
-while getopts "c:b:r:o:n" opt; do
+COMBOS="" BOARDS="" REV="${REVISION:-lou-14}" OUT=".pio/matrix" DRY=0 KIND=repeater
+while getopts "k:c:b:r:o:n" opt; do
   case "$opt" in
+    k) KIND="$OPTARG" ;;
     c) COMBOS="$OPTARG" ;;
     b) BOARDS="$OPTARG" ;;
     r) REV="$OPTARG" ;;
@@ -53,6 +58,12 @@ while getopts "c:b:r:o:n" opt; do
 done
 
 if [ -f src/helpers/bridges/MQTTBridge.h ]; then BASE=observer; else BASE=core; fi
+case "$KIND" in repeater|companion) ;; *) echo "kind must be repeater or companion, not '$KIND'" >&2; exit 2 ;; esac
+if [ "$KIND" = companion ]; then
+  [ "$BASE" = core ] || { echo "companion images are built on the core base" >&2; exit 2; }
+  [ -n "$COMBOS" ] || COMBOS="co"
+  [ -n "$BOARDS" ] || BOARDS=$(sed -e 's/#.*//' -e 's/[[:space:]]*$//' scripts/boards-companion.txt | grep -v '^$')
+fi
 # The STM32WLE5 boards (229 376 B of flash): asarrc is 15-23 KB over even trimmed; asar and asrc
 # fit with every trim below (93.5-98.1 % of flash, sweep 2026-12-02).
 SMALL="${SMALL-RAK_3x72_repeater Tiny_Relay_repeater wio-e5_repeater wio-e5-mini_repeater}"
@@ -63,6 +74,7 @@ if [ -z "$COMBOS" ]; then
 fi
 # The default set: asarrc for a board, or asar and asrc for a board in SMALL, never both.
 skip_default() {
+  [ "$KIND" = repeater ] || return 1
   [ $DEFAULT_COMBOS -eq 1 ] || return 1
   case " $SMALL " in *" $1 "*) [ "$2" = asarrc ] ;; *) [ "$2" != asarrc ] ;; esac
 }
@@ -78,7 +90,8 @@ if [ "$BOARDS" = all ]; then
   BOARDS=$(bash build.sh list | awk '{print $1}' | grep "$pattern" | LC_ALL=C sort)
 fi
 echo "$REV" | grep -qE '^lou-[0-9]+(rc[0-9]*)?$' || { echo "revision must be lou-<nn> or lou-<nn>rc[<n>], not '$REV'" >&2; exit 2; }
-BASE_VERSION=$(grep -m1 -oE 'FIRMWARE_VERSION +"v[0-9.]+"' examples/simple_repeater/MyMesh.h | grep -oE 'v[0-9.]+')
+[ "$KIND" = companion ] && VERSION_FILE=examples/companion_radio/MyMesh.h || VERSION_FILE=examples/simple_repeater/MyMesh.h
+BASE_VERSION=$(grep -m1 -oE 'FIRMWARE_VERSION +"v[0-9.]+"' "$VERSION_FILE" | grep -oE 'v[0-9.]+')
 
 # build.sh bakes these in; the first is its own default, named here to check the image by.
 export OTA_MANIFEST_BASE_URL="${OTA_MANIFEST_BASE_URL:-https://github.com/sweden-mesh/MeshCore-lou/releases/latest/download}"
@@ -89,6 +102,11 @@ export OTA_MANIFEST_BASE_DEV_URL="${OTA_MANIFEST_BASE_DEV_URL:-https://github.co
 # combination never has two names.
 flags_for() {
   local combo="$1" rest="$1" flags=""
+  if [ "$KIND" = companion ]; then
+    [ "$combo" = co ] || return 1
+    echo "-DLOU_COMPANION=1"
+    return 0
+  fi
   while [ -n "$rest" ]; do
     case "${rest:0:2}" in
       as) flags="$flags -DWITH_AUTO_SCOPE=1" ;;
@@ -155,7 +173,11 @@ for combo in $COMBOS; do
     case " $NO_RETX " in *" $variant "*) extra="$extra -DNO_FORK_RETX=1" ;; esac
     case " $NO_FILTER " in *" $variant "*) extra="$extra -DNO_FORK_FILTER=1" ;; esac
     if [ $DRY -eq 1 ]; then
-      echo "$env $combo flags='$flags$extra' version=<mcu>-$BASE_VERSION-$REV-$combo variant=$variant${quiet:+ quiet}"
+      if [ "$KIND" = companion ]; then
+        echo "$env $combo flags='$flags$extra' version=$BASE_VERSION-$REV variant=$variant"
+      else
+        echo "$env $combo flags='$flags$extra' version=<mcu>-$BASE_VERSION-$REV-$combo variant=$variant${quiet:+ quiet}"
+      fi
       continue
     fi
     # `|| true` is load-bearing under pipefail: no match must reach the check below.
@@ -167,6 +189,7 @@ for combo in $COMBOS; do
       continue
     fi
     version="$mcu-$BASE_VERSION-$REV-$combo"
+    [ "$KIND" = companion ] && version="$BASE_VERSION-$REV"
     ok=0
     for attempt in 1 2; do
       echo "[$n/$total] $variant ($mcu)${quiet:+, debug off}$([ $attempt -eq 2 ] && echo ", retry")"
