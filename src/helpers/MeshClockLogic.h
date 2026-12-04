@@ -4,6 +4,8 @@
 #include <stdint.h>
 #include <string.h>
 
+#include "RtcBackup.h"
+
 // The owner's mesh clock (lou-21, L21-I5; operator 2026-11-30: "take time only from nodes of
 // the same owner, no vote of strangers"). A node whose clock is set puts a tag in its adverts
 // that only a node holding the same command key can make or check: the advert's Feat1 field
@@ -43,8 +45,11 @@ static inline bool meshClockOffers(uint32_t clock) {
 }
 
 // The time to set from an advert of the same owner with `timestamp`, or 0 to keep the clock.
-static inline uint32_t meshClockTake(uint32_t clock, uint32_t timestamp) {
-  if (timestamp < MESH_CLOCK_FLOOR) return 0;
+// `build`: this image's build day (rtcBuildDayEpoch), 0 for none. A time that cannot be the present
+// is not taken: one owner node whose clock ran ahead (a companion in 2072, 2026-12-04) would
+// otherwise carry the owner's other nodes there, and none of them could be set back by hand.
+static inline uint32_t meshClockTake(uint32_t clock, uint32_t timestamp, uint32_t build = 0) {
+  if (timestamp < MESH_CLOCK_FLOOR || !rtcTimePlausible(timestamp, build)) return 0;
   if (clock < MESH_CLOCK_FLOOR) return timestamp;
   return timestamp > clock + MESH_CLOCK_STEP_SECS ? timestamp : 0;
 }

@@ -36,6 +36,15 @@ TEST(MeshClockTake, ASetClockOnlyForwardAndOnlyBeyondTwoMinutes) {
   EXPECT_EQ(0u, meshClockTake(REAL, REAL - 3600));                  // never back: an old advert replayed
 }
 
+TEST(MeshClockTake, ATimeThatCannotBeThePresentIsNotTaken) {
+  const uint32_t build = REAL - 30 * 86400UL;
+  EXPECT_EQ(0u, meshClockTake(REAL, 3226452848UL, build)) << "an owner node in 2072";
+  EXPECT_EQ(0u, meshClockTake(NRF_START + 600, 3226452848UL, build)) << "not even by a clock never set";
+  EXPECT_EQ(0u, meshClockTake(REAL, build + 11 * 365 * 86400UL, build)) << "more than ten years after the build";
+  EXPECT_EQ(0u, meshClockTake(REAL, RTC_BACKUP_TIME_MAX)) << "2050 is the limit with no build day";
+  EXPECT_EQ(REAL + 3600, meshClockTake(REAL, REAL + 3600, build)) << "an hour ahead is still taken";
+}
+
 TEST(MeshClockOffers, OnlyASetClock) {
   EXPECT_TRUE(meshClockOffers(REAL));
   EXPECT_FALSE(meshClockOffers(NRF_START));

@@ -159,7 +159,7 @@ uint16_t Fork::meshClockTagOf(const uint8_t* command_key, const uint8_t* node_ke
 void Fork::onAdvert(const mesh::Identity& id, uint32_t timestamp, const uint8_t* app_data, size_t len) {
   if (!_upkeep.clock_mesh || len < 3 || (app_data[0] & ADV_FEAT1_MASK) == 0 || id.matches(_mesh.self_id)) return;
   const uint32_t clock = _mesh.getRTCClock()->getCurrentTime();
-  const uint32_t take = meshClockTake(clock, timestamp);
+  const uint32_t take = meshClockTake(clock, timestamp, rtcBuildDayEpoch(__DATE__));
   if (take == 0 || (FORK_UPLINK && clock >= MESH_CLOCK_FLOOR)) return;
   uint8_t cmd_key[PUB_KEY_SIZE];
   if (!commandKey(cmd_key)) return;
