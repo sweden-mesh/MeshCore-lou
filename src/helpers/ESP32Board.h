@@ -214,6 +214,8 @@ public:
   }
 };
 
+#include <helpers/RtcBackup.h>
+
 // Defined once, in ESP32Board.cpp: every file that includes this header reads and writes
 // the same two words of RTC memory.
 extern uint32_t _rtc_backup_time;
@@ -221,6 +223,9 @@ extern uint32_t _rtc_backup_magic;
 // RTC_UNSET_MAGIC while the clock is the RTC_TIME_MIN seed counting up, which the backup
 // carries across a soft reset like any other time.
 extern uint32_t _rtc_backup_unset;
+// The check word of _rtc_backup_time (helpers/RtcBackup.h): a time whose check does not fit was
+// not written by this image.
+extern uint32_t _rtc_backup_check;
 #define RTC_BACKUP_MAGIC  0xAA55CC33
 #define RTC_UNSET_MAGIC   0x4E53434B
 #define RTC_TIME_MIN      1772323200  // 1 Mar 2026
@@ -236,8 +241,12 @@ public:
     // All other resets (power-on, crash, WDT, brownout) lose system time.
     // Restore from RTC backup if valid, otherwise use hardcoded seed.
     struct timeval tv;
-    if (_rtc_backup_magic == RTC_BACKUP_MAGIC && _rtc_backup_time > RTC_TIME_MIN) {
+    // lou: only a time that can be one (helpers/RtcBackup.h). A word left by another image was
+    // taken for the clock on 2026-12-04 and started a radio in 2072.
+    if (rtcBackupUsable(_rtc_backup_magic == RTC_BACKUP_MAGIC, _rtc_backup_time, _rtc_backup_check,
+                        rtcBuildDayEpoch(__DATE__))) {
       tv.tv_sec = _rtc_backup_time;
+      _rtc_backup_check = rtcBackupCheckOf(_rtc_backup_time);
     } else {
       tv.tv_sec = RTC_TIME_MIN;
       _rtc_backup_unset = RTC_UNSET_MAGIC;
@@ -256,6 +265,7 @@ public:
     tv.tv_usec = 0;
     settimeofday(&tv, NULL);
     _rtc_backup_time = time;
+    _rtc_backup_check = rtcBackupCheckOf(time);
     _rtc_backup_magic = RTC_BACKUP_MAGIC;
     _rtc_backup_unset = 0;
   }
@@ -264,6 +274,7 @@ public:
     time(&now);
     if (now > RTC_TIME_MIN && (uint32_t)now != _rtc_backup_time) {
       _rtc_backup_time = (uint32_t)now;
+      _rtc_backup_check = rtcBackupCheckOf((uint32_t)now);
       _rtc_backup_magic = RTC_BACKUP_MAGIC;
     }
   }

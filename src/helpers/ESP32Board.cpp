@@ -7,6 +7,7 @@
 RTC_NOINIT_ATTR uint32_t _rtc_backup_time;
 RTC_NOINIT_ATTR uint32_t _rtc_backup_magic;
 RTC_NOINIT_ATTR uint32_t _rtc_backup_unset;
+RTC_NOINIT_ATTR uint32_t _rtc_backup_check;
 
 #if defined(ADMIN_PASSWORD) && !defined(DISABLE_WIFI_OTA)   // Repeater or Room Server only
 #include <WiFi.h>
