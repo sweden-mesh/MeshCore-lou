@@ -53,8 +53,8 @@ the Heltec V4 on lou's own ESP32 core). Bytes.
 | Seeed T1000-E (nRF52840) | 347 660 | 367 212 | +19 552 | 51.8 % | 145 940 | 148 020 | +2 080 |
 | LilyGo T-Echo Card (nRF52840) | 389 368 | 408 312 | +18 944 | 57.3 % | 147 672 | 149 752 | +2 080 |
 
-The T1000-E and the T-Echo Card grow more than the RAK 4631 because the USB connection comes into
-their Bluetooth image; the RAK's stock image has more of it already. RAM is the image's static
+Why the T1000-E and the T-Echo Card grow about 5 KB more than the RAK 4631 has not been looked
+into. RAM is the image's static
 memory, of which about 0.7 KB is the four messages the radio may be trying again. The RAK 4631 is
 the tightest of the four at 75 % of its flash; no board of the 93 has been found that does not
 fit, and not all 93 have been built at this commit.
