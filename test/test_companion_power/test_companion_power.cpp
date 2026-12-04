@@ -1,0 +1,203 @@
+#include <gtest/gtest.h>
+#include <string>
+#include "helpers/CompanionPower.h"
+
+static const PowerFamily ESP = POWER_FAMILY_ESP32, NRF = POWER_FAMILY_NRF52, OTHER = POWER_FAMILY_OTHER;
+static const uint16_t ESP_FOUR = POWER_SW_CPU | POWER_SW_BLE_SLEEP | POWER_SW_BLE_TUNE | POWER_SW_LIGHT;
+static const uint16_t EXTRAS = POWER_SW_IDLE | POWER_SW_GPS | POWER_SW_LNA_OFF;
+static const PowerConditions QUIET = { false, false, false };
+
+static std::string shown(uint16_t stored, PowerFamily f) {
+  char buf[160];
+  powerFormat(stored, f, buf, sizeof(buf));
+  return buf;
+}
+
+TEST(PowerProfiles, OffSwitchesNothingOn) {
+  for (PowerFamily f : { ESP, NRF, OTHER }) EXPECT_EQ(0, powerProfileWord(POWER_OFF, f));
+}
+
+TEST(PowerProfiles, RecommendedOnEsp32IsTheFourProcessorAndBluetoothSwitchesAndNoRxSleep) {
+  uint16_t w = powerProfileWord(POWER_RECOMMENDED, ESP);
+  EXPECT_EQ(ESP_FOUR, w);
+  EXPECT_EQ(POWER_RX_OFF, powerRxLevel(w));
+}
+
+TEST(PowerProfiles, RecommendedOnNrf52IsRxSleepAtTheLevelThatHearsEverySender) {
+  uint16_t w = powerProfileWord(POWER_RECOMMENDED, NRF);
+  EXPECT_EQ(POWER_RX_CAUTIOUS, powerRxLevel(w));
+  EXPECT_EQ(0, w & POWER_SWITCH_BITS);
+}
+
+TEST(PowerProfiles, RecommendedOnAnUnknownFamilyIsNothing) {
+  EXPECT_EQ(0, powerProfileWord(POWER_RECOMMENDED, OTHER));
+}
+
+TEST(PowerProfiles, ExtremeAddsDeepRxSleepIdleSleepGpsCycleAndAmplifierOff) {
+  uint16_t e = powerProfileWord(POWER_EXTREME, ESP);
+  EXPECT_EQ(ESP_FOUR | EXTRAS, e & POWER_SWITCH_BITS);
+  EXPECT_EQ(POWER_RX_DEEP, powerRxLevel(e));
+  uint16_t n = powerProfileWord(POWER_EXTREME, NRF);
+  EXPECT_EQ(EXTRAS, n & POWER_SWITCH_BITS) << "an nRF52 has no ESP32 switches";
+  EXPECT_EQ(POWER_RX_DEEP, powerRxLevel(n));
+}
+
+TEST(PowerProfiles, ExtremeHoldsAllOfRecommended) {
+  for (PowerFamily f : { ESP, NRF, OTHER }) {
+    uint16_t r = powerProfileWord(POWER_RECOMMENDED, f), e = powerProfileWord(POWER_EXTREME, f);
+    EXPECT_EQ(r & POWER_SWITCH_BITS, e & r & POWER_SWITCH_BITS);
+    EXPECT_GE(powerRxLevel(e), powerRxLevel(r));
+  }
+}
+
+TEST(PowerStart, AnUntouchedRadioStartsOffUntilItsFamilyPassedTheBench) {
+  // This suite is built without POWER_BENCHED_*: no family has passed yet.
+  EXPECT_EQ(POWER_OFF, powerStartingProfile(ESP));
+  EXPECT_EQ(POWER_OFF, powerStartingProfile(NRF));
+  EXPECT_EQ(POWER_OFF, powerStartingProfile(OTHER));
+  EXPECT_EQ(0, powerSwitches(0, ESP));
+  EXPECT_EQ(POWER_OFF, powerProfileOf(0, NRF));
+}
+
+TEST(PowerStart, StoredBitsWithoutAChoiceDoNotCount) {
+  EXPECT_EQ(0, powerSwitches(ESP_FOUR, ESP)) << "only a chosen word is the owner's";
+  EXPECT_EQ(ESP_FOUR, powerSwitches(ESP_FOUR | POWER_CHOSEN, ESP));
+}
+
+TEST(PowerStart, AChoiceOfOffIsAChoice) {
+  uint16_t stored = 0;
+  ASSERT_TRUE(powerSetProfile("off", ESP, &stored));
+  EXPECT_EQ(POWER_CHOSEN, stored);
+  EXPECT_EQ(POWER_OFF, powerProfileOf(stored, ESP));
+}
+
+TEST(PowerNames, EachProfileIsRecognisedFromItsSwitches) {
+  for (PowerFamily f : { ESP, NRF }) {
+    for (PowerProfile p : { POWER_OFF, POWER_RECOMMENDED, POWER_EXTREME }) {
+      EXPECT_EQ(p, powerProfileOf(powerProfileWord(p, f) | POWER_CHOSEN, f));
+    }
+  }
+}
+
+TEST(PowerNames, OneSwitchChangedByHandIsCustom) {
+  uint16_t stored = 0;
+  ASSERT_TRUE(powerSetProfile("recommended", ESP, &stored));
+  ASSERT_EQ(0, powerSetSwitch("light", "off", ESP, &stored));
+  EXPECT_EQ(POWER_CUSTOM, powerProfileOf(stored, ESP));
+  ASSERT_EQ(0, powerSetSwitch("light", "on", ESP, &stored));
+  EXPECT_EQ(POWER_RECOMMENDED, powerProfileOf(stored, ESP)) << "back to the profile's set is the profile again";
+}
+
+TEST(PowerNames, BitsAFamilyLacksNeverMakeItCustom) {
+  uint16_t stored = powerProfileWord(POWER_RECOMMENDED, NRF) | ESP_FOUR | POWER_CHOSEN;   // a file moved from an ESP32
+  EXPECT_EQ(POWER_RECOMMENDED, powerProfileOf(stored, NRF));
+  EXPECT_EQ(0, powerSwitches(stored, NRF) & ESP_FOUR);
+}
+
+TEST(PowerCommands, ProfileWords) {
+  uint16_t stored = 0;
+  EXPECT_TRUE(powerSetProfile("extreme", NRF, &stored));
+  EXPECT_EQ(powerProfileWord(POWER_EXTREME, NRF) | POWER_CHOSEN, stored);
+  uint16_t before = stored;
+  EXPECT_FALSE(powerSetProfile("custom", NRF, &stored));
+  EXPECT_FALSE(powerSetProfile("Extreme", NRF, &stored));
+  EXPECT_FALSE(powerSetProfile("", NRF, &stored));
+  EXPECT_EQ(before, stored) << "a refused word changes nothing";
+}
+
+TEST(PowerCommands, ASwitchOnAndOff) {
+  uint16_t stored = POWER_CHOSEN;
+  EXPECT_EQ(0, powerSetSwitch("gps", "on", ESP, &stored));
+  EXPECT_EQ(POWER_SW_GPS | POWER_CHOSEN, stored);
+  EXPECT_EQ(0, powerSetSwitch("gps", "off", ESP, &stored));
+  EXPECT_EQ(POWER_CHOSEN, stored);
+  for (int i = 0; i < POWER_SWITCH_COUNT; i++) {
+    uint16_t one = POWER_CHOSEN;
+    EXPECT_EQ(0, powerSetSwitch(POWER_SWITCH_NAMES[i].name, "on", ESP, &one)) << POWER_SWITCH_NAMES[i].name;
+    EXPECT_EQ(POWER_SWITCH_NAMES[i].bit | POWER_CHOSEN, one) << POWER_SWITCH_NAMES[i].name;
+  }
+}
+
+TEST(PowerCommands, RxSleepHasThreeLevels) {
+  uint16_t stored = POWER_CHOSEN | POWER_SW_GPS;
+  EXPECT_EQ(0, powerSetSwitch("rx", "deep", NRF, &stored));
+  EXPECT_EQ(POWER_RX_DEEP, powerRxLevel(stored));
+  EXPECT_EQ(0, powerSetSwitch("rx", "on", NRF, &stored));
+  EXPECT_EQ(POWER_RX_CAUTIOUS, powerRxLevel(stored));
+  EXPECT_EQ(0, powerSetSwitch("rx", "off", NRF, &stored));
+  EXPECT_EQ(POWER_RX_OFF, powerRxLevel(stored));
+  EXPECT_EQ(POWER_SW_GPS | POWER_CHOSEN, stored) << "the other switches are left alone";
+}
+
+TEST(PowerCommands, Refusals) {
+  uint16_t stored = POWER_CHOSEN | POWER_SW_GPS;
+  EXPECT_EQ(1, powerSetSwitch("turbo", "on", ESP, &stored));
+  EXPECT_EQ(2, powerSetSwitch("gps", "yes", ESP, &stored));
+  EXPECT_EQ(2, powerSetSwitch("rx", "max", ESP, &stored));
+  EXPECT_EQ(3, powerSetSwitch("light", "on", NRF, &stored)) << "an nRF52 has no light-sleep switch";
+  EXPECT_EQ(POWER_CHOSEN | POWER_SW_GPS, stored);
+}
+
+TEST(PowerCommands, TheFirstSingleChangeMarksTheWordAsChosen) {
+  uint16_t stored = 0;
+  EXPECT_EQ(0, powerSetSwitch("idle", "on", NRF, &stored));
+  EXPECT_EQ(POWER_SW_IDLE | POWER_CHOSEN, stored);
+}
+
+TEST(PowerShown, TheLineNamesTheProfileAndOnlyTheFamilysSwitches) {
+  uint16_t stored = 0;
+  powerSetProfile("recommended", ESP, &stored);
+  EXPECT_EQ("profile=recommended cpu=1 ble.sleep=1 ble.tune=1 light=1 idle=0 gps=0 lna.off=0 rx=off", shown(stored, ESP));
+  powerSetProfile("extreme", NRF, &stored);
+  EXPECT_EQ("profile=extreme idle=1 gps=1 lna.off=1 rx=deep", shown(stored, NRF));
+  EXPECT_EQ("profile=off idle=0 gps=0 lna.off=0 rx=off", shown(0, NRF));
+  stored = POWER_CHOSEN;
+  powerSetSwitch("rx", "on", ESP, &stored);
+  EXPECT_EQ("profile=custom cpu=0 ble.sleep=0 ble.tune=0 light=0 idle=0 gps=0 lna.off=0 rx=on", shown(stored, ESP));
+}
+
+TEST(PowerShown, AShortBufferIsCutAndStillEnds) {
+  char buf[12];
+  memset(buf, 'x', sizeof(buf));
+  int n = powerFormat(POWER_CHOSEN | ESP_FOUR, ESP, buf, sizeof(buf));
+  EXPECT_EQ(11, n);
+  EXPECT_EQ(0, buf[11]);
+  EXPECT_EQ(0, powerFormat(0, ESP, buf, 0));
+}
+
+TEST(PowerInForce, WifiSuspendsEverything) {
+  uint16_t stored = powerProfileWord(POWER_EXTREME, ESP) | POWER_CHOSEN;
+  PowerConditions wifi = { true, false, false };
+  EXPECT_EQ(0, powerInForce(stored, ESP, wifi));
+  EXPECT_TRUE(powerSuspended(stored, ESP, wifi));
+  EXPECT_FALSE(powerSuspended(stored, ESP, QUIET));
+  EXPECT_FALSE(powerSuspended(POWER_CHOSEN, ESP, wifi)) << "nothing was on: nothing is suspended";
+}
+
+TEST(PowerInForce, ARepeatingCompanionHearsEverything) {
+  uint16_t stored = powerProfileWord(POWER_EXTREME, NRF) | POWER_CHOSEN;
+  PowerConditions repeating = { false, true, false };
+  uint16_t now = powerInForce(stored, NRF, repeating);
+  EXPECT_EQ(POWER_RX_OFF, powerRxLevel(now));
+  EXPECT_EQ(EXTRAS, now & POWER_SWITCH_BITS) << "the rest stays";
+}
+
+TEST(PowerInForce, APcOnTheUsbPortHoldsTheSleepsOff) {
+  uint16_t stored = powerProfileWord(POWER_EXTREME, ESP) | POWER_CHOSEN;
+  PowerConditions usb = { false, false, true };
+  uint16_t now = powerInForce(stored, ESP, usb);
+  EXPECT_EQ(0, now & (POWER_SW_LIGHT | POWER_SW_IDLE));
+  EXPECT_EQ(POWER_SW_CPU | POWER_SW_BLE_SLEEP | POWER_SW_BLE_TUNE | POWER_SW_GPS | POWER_SW_LNA_OFF, now & POWER_SWITCH_BITS);
+  EXPECT_EQ(POWER_RX_DEEP, powerRxLevel(now));
+}
+
+TEST(PowerInForce, WithNothingSpecialItIsTheSwitches) {
+  uint16_t stored = powerProfileWord(POWER_RECOMMENDED, ESP) | POWER_CHOSEN;
+  EXPECT_EQ(ESP_FOUR, powerInForce(stored, ESP, QUIET));
+  EXPECT_EQ(0, powerInForce(0, ESP, QUIET)) << "untouched and not benched: off";
+}
+
+int main(int argc, char** argv) {
+  ::testing::InitGoogleTest(&argc, argv);
+  return RUN_ALL_TESTS();
+}

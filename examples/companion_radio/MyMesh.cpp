@@ -2213,6 +2213,40 @@ bool MyMesh::handleCommand(const char* command, uint32_t sender_timestamp, char*
     return true;
   }
 
+  // lou: power saving (helpers/CompanionPower.h). `power`, `power off|recommended|extreme`,
+  // `set power.<switch> on|off`, `set power.rx off|on|deep`.
+  if (strcmp(command, "power") == 0) {
+    powerFormat(_prefs.lou_power, POWER_FAMILY_HERE, reply, 140);
+    return true;
+  }
+  if (memcmp(command, "power ", 6) == 0) {
+    if (powerSetProfile(&command[6], POWER_FAMILY_HERE, &_prefs.lou_power)) {
+      savePrefs();
+      powerFormat(_prefs.lou_power, POWER_FAMILY_HERE, reply, 140);
+    } else {
+      strcpy(reply, "Error, use: power off|recommended|extreme");
+    }
+    return true;
+  }
+  if (memcmp(command, "set power.", 10) == 0) {
+    char name[12];
+    const char* value = strchr(&command[10], ' ');
+    size_t n = value ? (size_t)(value - &command[10]) : 0;
+    int r = 1;
+    if (value && n < sizeof(name)) {
+      memcpy(name, &command[10], n);
+      name[n] = 0;
+      r = powerSetSwitch(name, value + 1, POWER_FAMILY_HERE, &_prefs.lou_power);
+    }
+    if (r == 0) {
+      savePrefs();
+      powerFormat(_prefs.lou_power, POWER_FAMILY_HERE, reply, 140);
+    } else {
+      strcpy(reply, r == 2 ? "Error, use on or off (rx: off, on, deep)" : r == 3 ? "Error, this board has no such switch" : "Error, unknown switch");
+    }
+    return true;
+  }
+
   if (strcmp(command, "reboot") == 0) {
     board.reboot(); // doesn't return
     return true;
