@@ -55,6 +55,7 @@ public:
   uint8_t default_scope_key[16];
   uint8_t default_scope_auto = 0;  // auto-scope AUTOSCOPE_DEFS_*: 0 pinned (no name: learns), 1 learning, 2 off
   uint16_t lou_power = 0;          // power saving switches, helpers/CompanionPower.h (0: the owner chose nothing)
+  uint16_t lou_lowbatt = 3300;     // mV under which the radio powers itself off, helpers/LowBattery.h (0: never)
   float tz_offset = 0;
   float adc_multiplier = 0;   // battery ADC multiplier, 0 = board default
 #ifdef ENABLE_WIFI_INTERFACE
@@ -228,6 +229,7 @@ private:
       def("defs_key", (void *) _parent->default_scope_key, sizeof(_parent->default_scope_key));
       def("defs_auto", _parent->default_scope_auto);
       def("lou_pwr", _parent->lou_power);
+      def("lou_lowbatt", _parent->lou_lowbatt);
       def("pin", _parent->ble_pin);
       def("ble_name", _parent->ble_name, sizeof(_parent->ble_name));
       def("buzz_q", _parent->buzzer_quiet);

@@ -2216,6 +2216,28 @@ bool MyMesh::handleCommand(const char* command, uint32_t sender_timestamp, char*
     return true;
   }
 
+  // lou: the low-battery power-off (helpers/LowBattery.h). `get lowbatt`, `set lowbatt <mV>|off`.
+  if (strcmp(command, "get lowbatt") == 0) {
+    if (_prefs.lou_lowbatt == 0) strcpy(reply, "> off");
+    else sprintf(reply, "> %u mV (battery %u mV, warn from %u mV)", (unsigned)_prefs.lou_lowbatt,
+                 (unsigned)board.getBattMilliVolts(), (unsigned)(_prefs.lou_lowbatt + LOWBATT_WARN_ABOVE_MV));
+    return true;
+  }
+  if (memcmp(command, "set lowbatt ", 12) == 0) {
+    const char* value = &command[12];
+    uint32_t mv = strcmp(value, "off") == 0 ? 0 : (uint32_t)atol(value);
+    bool digits = value[0] != 0;
+    for (const char* c = value; *c && strcmp(value, "off") != 0; c++) if (*c < '0' || *c > '9') digits = false;
+    if (!digits || !lowBatteryThresholdOk(mv)) {
+      sprintf(reply, "Error, use off or %d to %d (mV)", LOWBATT_MIN_MV, LOWBATT_MAX_MV);
+    } else {
+      _prefs.lou_lowbatt = (uint16_t)mv;
+      savePrefs();
+      if (mv == 0) strcpy(reply, "> off"); else sprintf(reply, "> %u mV", (unsigned)mv);
+    }
+    return true;
+  }
+
   // lou: power saving (helpers/CompanionPower.h). `power`, `power off|recommended|extreme`,
   // `set power.<switch> on|off`, `set power.rx off|on|deep`.
   if (strcmp(command, "power") == 0) {
@@ -2777,6 +2799,15 @@ bool MyMesh::hasPendingWork() const {
   if (radio_driver.isRxPowerSavingCalibrationActive()) return true;   // loop() samples the noise floor
 #endif
   return _mgr->getOutboundTotal() > 0 || dirty_contacts_expiry != 0;
+}
+
+void MyMesh::checkLowBattery() {
+  uint32_t now = millis();
+  if (!_low_battery.due(now)) return;
+  if (_low_battery.reading(now, board.getBattMilliVolts(), _prefs.lou_lowbatt, board.isExternalPowered())) {
+    savePrefs();
+    board.powerOff();   // does not return on a board that can switch itself off
+  }
 }
 
 void MyMesh::applyPowerLna(bool off_in_force) {

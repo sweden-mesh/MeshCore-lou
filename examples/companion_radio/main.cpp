@@ -419,6 +419,7 @@ void loop() {
   #endif
     the_mesh.applyPowerRx(powerRxLevel(in_force));
     the_mesh.applyPowerLna((in_force & POWER_SW_LNA_OFF) != 0);
+    the_mesh.checkLowBattery();
   #if ENV_INCLUDE_GPS == 1
     {
       // The gps switch: MeshCore's own `gps period`, lengthened while the switch is in force and

@@ -71,6 +71,7 @@
 #include <helpers/MeshEventListener.h>
 #include <helpers/AutoScope.h>
 #include <helpers/CompanionPower.h>
+#include <helpers/LowBattery.h>
 #if defined(ESP32_PLATFORM) || defined(ESP32)
   #define POWER_FAMILY_HERE POWER_FAMILY_ESP32
 #elif defined(NRF52_PLATFORM)
@@ -114,6 +115,9 @@ public:
   // lou: the lna.off power switch: the board's amplifier off while it is in force, and back on
   // afterwards when the switch found it on. A board with no amplifier to switch is never asked twice.
   void applyPowerLna(bool off_in_force);
+  // lou: powers the radio off when its battery is nearly empty (helpers/LowBattery.h). Call every
+  // loop turn; it reads the battery once a minute.
+  void checkLowBattery();
   void handleCmdFrame(size_t len);
 
   void enterCLIRescue() override;
@@ -139,6 +143,7 @@ private:
   bool _power_rx_ever = false;        // RX sleep was switched on at least once since start
   uint32_t _power_lna_checked = 0;    // millis() of the last look at the amplifier
   bool _power_lna_none = false;       // the board has no amplifier it can switch
+  LowBattery _low_battery;
 
 protected:
   float getAirtimeBudgetFactor() const override;

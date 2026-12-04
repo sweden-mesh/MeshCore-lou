@@ -117,6 +117,25 @@ the line's level at the start of every turn and notes the interrupt the edge wou
 seen twice. The chip wakes by its own timer at least every 10 ms (50 ms when idle), which is how
 long a packet can wait. A board with no known IRQ line (`P_LORA_DIO_1`) gets no light sleep.
 
+## Low battery: the radio powers itself off
+
+Beside the profiles, and on from the start: a lithium cell that is run flat loses capacity for
+good. The radio reads its battery once a minute and powers off after three readings in a row under
+the threshold, 3300 mV unless set otherwise. The guards: never in the first five minutes after a
+start (a threshold set too high, or a board that reads its battery wrong, can always be corrected),
+never on a reading of zero (a board that cannot read its battery), never on external power.
+
+| command | answer |
+|---|---|
+| `get lowbatt` | `> 3300 mV (battery 3912 mV, warn from 3500 mV)`, or `> off` |
+| `set lowbatt <mV>` | 2800 to 3700; a higher value would switch a healthy cell off and is refused |
+| `set lowbatt off` | never powers off |
+
+An app warns from 200 mV over the threshold. Boards whose MeshCore build already powers off at a
+fixed voltage (`AUTO_SHUTDOWN_MILLIVOLTS`, 3400 mV on the Heltec V3) keep doing that, on a single
+reading, as before: on those the fixed one acts first. Stored as `lou_lowbatt`; the rule is
+`src/helpers/LowBattery.h`.
+
 ## ESP32: what the chip needs
 
 `cpu`, `light` and the real gain of `ble.sleep` need power management compiled into the Arduino
