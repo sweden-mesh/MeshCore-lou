@@ -2550,6 +2550,19 @@ bool MyMesh::handleCommand(const char* command, uint32_t sender_timestamp, char*
     f.close();
     return true;
   }
+#if defined(ESP32)
+  // `test poweroff restart`: what `poweroff` does up to the deep sleep (the save, the radio off, the
+  // serial flush), then a restart instead of the sleep, to tell the two apart without a hand on the
+  // reset button (backlog L22-X30).
+  if (strcmp(command, "test poweroff restart") == 0) {
+    saveWaitingMessages();
+    radio_driver.powerOff();
+    Serial.flush();
+    delay(100);
+    esp_restart();
+    return true;
+  }
+#endif
   if (strcmp(command, "test save waiting") == 0) {
     saveWaitingMessages();
     sprintf(reply, "> saved %d waiting", offline_queue_len);
