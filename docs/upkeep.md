@@ -104,7 +104,7 @@ key and neither offer nor take; nor does the Wio-E5 mini's `rc` image, for want 
 (`NO_FORK_MESH_CLOCK`).
 
 ```
-get clock.mesh             > on, 2 times, last from 4AC61A7F
+get clock.mesh             > on, 2 times, last from 1A2B3C4D
 set clock.mesh on|off      both offering and taking
 ```
 
