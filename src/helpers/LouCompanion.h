@@ -56,7 +56,7 @@ static inline const char* louChipName(PowerFamily family) {
 // untouched companion starts in), as in AutoScope::learningActive.
 static inline const char* louRegionWord(uint8_t state, bool named) {
   if (state == 2) return "off";
-  if (state == 1) return "learning";
+  if (state == 1) return named ? "learned" : "learning";   // learned: it holds a region it heard (backlog L22-X31)
   return named ? "pinned" : "learning";
 }
 

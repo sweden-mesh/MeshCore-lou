@@ -22,7 +22,7 @@ Any other companion answers `Unknown command`. (The firmware's version is the st
 | `power` | `off`, `recommended`, `extreme`, `custom` | the power profile; `custom` when the switches match none |
 | `pm` | `0`, `1` | ESP32 only: `0` means the build cannot scale the processor or sleep it, so `cpu` and `light` change nothing |
 | `held` | `-`, or reasons joined by `+` | why not everything that is switched on is in force now: `wifi` (Wi-Fi is on: nothing is in force), `usb` (a PC on USB: no sleep), `gps` (the GPS is taking a fix: no sleep), `repeat` (the radio repeats for others: no radio RX sleep) |
-| `region` | `learning`, `pinned`, `off` | how the default region is chosen; the region itself is in the protocol's default-scope frame |
+| `region` | `learning`, `learned`, `pinned`, `off` | how the default region is chosen (`learned`: learning, and a region heard is held); the region itself is in the protocol's default-scope frame |
 | `lowbatt` | millivolts, `0` | the voltage under which the radio powers itself off; `0` when that is off |
 
 ## The `has` words

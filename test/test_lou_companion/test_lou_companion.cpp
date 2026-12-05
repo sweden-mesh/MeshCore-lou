@@ -48,7 +48,7 @@ TEST(LouLine, ACoreWithoutPowerManagementSaysSo) {
 TEST(LouLine, TheRegionWord) {
   EXPECT_STREQ("learning", louRegionWord(0, false)) << "an untouched radio learns";
   EXPECT_STREQ("pinned", louRegionWord(0, true));
-  EXPECT_STREQ("learning", louRegionWord(1, true));
+  EXPECT_STREQ("learned", louRegionWord(1, true)) << "learning, and a region already heard";
   EXPECT_STREQ("learning", louRegionWord(1, false));
   EXPECT_STREQ("off", louRegionWord(2, false));
   EXPECT_STREQ("off", louRegionWord(2, true));
