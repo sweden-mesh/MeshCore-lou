@@ -67,6 +67,15 @@ static inline bool waitingSaveSettingOk(int minutes) {
   return minutes >= 0 && minutes <= WAITING_SAVE_MAX_MINUTES;
 }
 
+// After the messages saved at the last power-off were read at start: whether the file is to be
+// written empty now. The file itself is always kept, because on SPIFFS a missing file costs a scan
+// of the whole file system at every look (backlog L22-X34). With the lazy save on it stays as it is,
+// the fallback until the next save; a file that held nothing is not written again, so a start
+// costs no write; a missing or unreadable one (count -1) is written empty once.
+static inline bool waitingEmptyAfterLoad(int count, uint8_t lazy_minutes) {
+  return lazy_minutes == 0 && count != 0;
+}
+
 // --- 2. the file ---------------------------------------------------------------------------------
 // [ 'L' 'W' ][ version 1 ][ count, 2 bytes LE ] then count times [ length 1 ][ the frame ].
 

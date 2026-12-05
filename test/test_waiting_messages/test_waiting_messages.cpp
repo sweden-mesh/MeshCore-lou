@@ -183,6 +183,14 @@ TEST(WaitingLazySave, TheSettingIsOffOrOneToSixtyMinutes) {
   EXPECT_FALSE(waitingSaveSettingOk(-1));
 }
 
+TEST(WaitingFile, AfterTheStartItIsEmptiedOnlyWhenItHeldSomethingAndTheLazySaveIsOff) {
+  EXPECT_TRUE(waitingEmptyAfterLoad(3, 0)) << "read once, not given again at the next start";
+  EXPECT_TRUE(waitingEmptyAfterLoad(-1, 0)) << "unreadable: written empty once";
+  EXPECT_FALSE(waitingEmptyAfterLoad(0, 0)) << "already empty: no write at every start";
+  EXPECT_FALSE(waitingEmptyAfterLoad(3, 5)) << "the lazy save keeps it as the fallback";
+  EXPECT_FALSE(waitingEmptyAfterLoad(-1, 5));
+}
+
 int main(int argc, char** argv) {
   ::testing::InitGoogleTest(&argc, argv);
   return RUN_ALL_TESTS();

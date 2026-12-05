@@ -3303,7 +3303,7 @@ void MyMesh::loadWaitingMessages() {
     // With the lazy save on, the file stays as it is: it is the copy a crash falls back to until
     // the next save (a message the app took in between may then come again, which the app drops).
     // Without it, what was read is emptied, so it is not given twice; the file itself stays.
-    if (_prefs.lou_waiting_save == 0 && count != 0) {
+    if (waitingEmptyAfterLoad(count, _prefs.lou_waiting_save)) {
       const int held = offline_queue_len;
       offline_queue_len = 0;
       saveWaitingMessages();
