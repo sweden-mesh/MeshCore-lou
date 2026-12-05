@@ -41,20 +41,23 @@ for the rows marked *on*.
 
 ## What it costs in flash and memory
 
-Measured 2026-12-04, Bluetooth companion image per board, both built as a release image is: the
-board's debug output off and the ESP32 core's own log off. *Stock* is MeshCore 1.19.0 as merged
-(commit 9c0f9b8b); *lou* is this branch at a73755f7 with `-DLOU_COMPANION=1
--DENABLE_USB_INTERFACE=1`, the Heltec V4 on lou's own ESP32 core. Bytes.
+Measured 2026-12-05, Bluetooth companion image per board, both built as a release image is: the
+board's debug output off and the ESP32 core's own log off. *Stock* is MeshCore's tag
+companion-v1.19.0 (a2921870); *lou* is this branch at eb31e182 built by `scripts/build-matrix.sh -k
+companion` (`-DLOU_COMPANION=1 -DENABLE_USB_INTERFACE=1`, the Heltec V4 on lou's own ESP32 core).
+Bytes.
 
 | board | flash stock | flash lou | more | of the flash | RAM stock | RAM lou | more |
 |---|---|---|---|---|---|---|---|
-| Heltec V4 (ESP32-S3) | 1 673 321 | 1 704 229 | +30 908 | 26.0 % | 196 984 | 199 272 | +2 288 |
-| RAK 4631 (nRF52840) | 518 608 | 532 688 | +14 080 | 74.7 % | 150 280 | 152 368 | +2 088 |
-| Seeed T1000-E (nRF52840) | 347 660 | 367 244 | +19 584 | 51.8 % | 145 940 | 148 020 | +2 080 |
-| LilyGo T-Echo Card (nRF52840) | 389 368 | 408 328 | +18 960 | 57.3 % | 147 672 | 149 752 | +2 080 |
+| Heltec V4 (ESP32-S3) | 1 665 701 | 1 702 901 | +37 200 | 26.0 % | 196 904 | 199 288 | +2 384 |
+| RAK 4631 (nRF52840) | 511 584 | 534 736 | +23 152 | 75.0 % | 150 208 | 152 384 | +2 176 |
+| Seeed T1000-E (nRF52840) | 338 892 | 365 676 | +26 784 | 51.6 % | 145 860 | 148 036 | +2 176 |
+| LilyGo T-Echo Card (nRF52840) | 379 752 | 406 984 | +27 232 | 57.1 % | 147 600 | 149 768 | +2 168 |
 
-Why the T1000-E and the T-Echo Card grow about 5 KB more than the RAK 4631 has not been looked
-into. RAM is the image's static memory, of which about 0.7 KB is the four messages the radio may
+The T1000-E and the T-Echo Card grow about 3.6 KB more than the RAK 4631. Part of the gap was
+single-precision trigonometry that position rounding's one `cosf` pulled into boards that link no
+other; a table replaced it (3.5 KB back on the T1000-E). The rest is board code lou reaches only
+there (the buzzer's quiet rule in the screen task, the LR1110's receive duty cycle). RAM is the image's static memory, of which about 0.7 KB is the four messages the radio may
 be trying again. The RAK 4631 is the tightest of the four at 75 % of its flash. All 93 were built on
 2026-12-05: 90 fit, three do not. The LilyGo T-Lora V2.1-1.6 is 3 605 bytes over its 1 920 KB
 slot; the Station G2 and Station G3 are 27 037 and 28 937 bytes over their 1 280 KB slot (stock
