@@ -573,7 +573,7 @@ The checks after the signature are the plane's, with these differences:
   node reports its clock as 0 in its alive message, its results and its answers.
 - **A flooded request is answered 15 to 30 s later**, at random, once its copies have died
   down around the node: an answer sent at once goes out while the repeaters around are still
-  repeating the request, and is lost (measured at Gisebo, 2026-11-23). A request that came
+  repeating the request, and is lost (measured on a field repeater, 2026-11-23). A request that came
   direct is answered at once.
 - **An airtime budget for the answers**, on top of the plane's own budget: the first answer
   opens a burst of 15 minutes in which answers may fill 5 % of the time (45 s on the air), the

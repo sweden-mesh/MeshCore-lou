@@ -1318,7 +1318,7 @@ struct MqttCtrlAirBudget {
 
 // When the answer goes out. A request that came direct is answered at once, as upstream
 // answers a login. One that came flooded arrives while every repeater around is still
-// repeating it, and a request of this size is on the air 1.7 s a copy: at Gisebo on
+// repeating it, and a request of this size is on the air 1.7 s a copy: on a field repeater on
 // 2026-11-23 the copies ran for 16 s, and two answers sent 300 ms after the request were
 // heard by nobody. So that answer waits 15 to 30 s, drawn at random so that two nodes
 // answering one flood do not wait alike. The relay waits two minutes for it.
@@ -1333,7 +1333,7 @@ static inline uint32_t mqttCtrlMeshAnswerDelay(bool request_flooded, uint32_t ra
 
 // The way back to whoever sent a command over the mesh. A node that answers a request it
 // got direct knows no path to the sender, and used to flood the answer: a county's worth of
-// airtime for each command, and at Gisebo on 2026-11-23 one such answer in eight was lost
+// airtime for each command, and on a field repeater on 2026-11-23 one such answer in eight was lost
 // where its copies met. MeshCore has the cure for its own clients: whoever receives a flooded
 // path return sends a short direct packet back with the path that return took, measured in
 // the direction it will be used. So a sender whose command was answered is a peer of this
