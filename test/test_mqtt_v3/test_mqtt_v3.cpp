@@ -1656,6 +1656,20 @@ TEST(Mcc3Guest, OnlyTheGuestOpensTheResult) {
   EXPECT_EQ(MQTTCTRL_ERR_SIG_INVALID, mcc3OpenForwardResult(nodeKeys(NODE, OWNER.pub).fwd, out, n, &back));
 }
 
+TEST(Mcc3AliveVersion, AnObserverTagStartsWithOAndKeepsItsWholeHash) {
+  char buf[MCC3_ALIVE_MAX_VERSION + 1];
+  EXPECT_STREQ("o-lou-22rc-asarrc-127d3347",
+               mcc3AliveVersion("esp32s3-v1.19.0-lou-22rc-asarrc-observer-127d3347", buf, sizeof(buf)));
+  EXPECT_STREQ("lou-22rc-asarrc-2859468a",
+               mcc3AliveVersion("nrf52840-v1.19.0-lou-22rc-asarrc-2859468a", buf, sizeof(buf)))
+      << "a repeater without the Observer part is passed through";
+  EXPECT_STREQ("v1.19.0", mcc3AliveVersion("v1.19.0", buf, sizeof(buf))) << "no lou- at all";
+  char small[10];
+  EXPECT_STREQ("lou-22rc-asarrc-observer-127d3347",
+               mcc3AliveVersion("v1.19.0-lou-22rc-asarrc-observer-127d3347", small, sizeof(small)))
+      << "a buffer too small leaves the tag as it was";
+}
+
 int main(int argc, char** argv) {
   ::testing::InitGoogleTest(&argc, argv);
   return RUN_ALL_TESTS();

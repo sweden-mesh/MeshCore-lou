@@ -148,7 +148,8 @@ void Fork::loopAlive() {
   if (keys == NULL) return;
 
   const uint32_t clock = _mesh.getRTCClock()->getCurrentTime();
-  const char* version = strstr(FIRMWARE_VERSION, "lou-");
+  char version_buf[MCC3_ALIVE_MAX_VERSION + 1];
+  const char* version = mcc3AliveVersion(FIRMWARE_VERSION, version_buf, sizeof(version_buf));
   Mcc3Alive a;
   a.boot = _mqtt_control.boots();
   a.sequence = ++_alive_sequence;
@@ -163,7 +164,7 @@ void Fork::loopAlive() {
   a.mesh = mcc3AliveMeshMode(_mqtt_control.meshMode());
   for (int i = 0; i < 4; i++) a.fingerprint[i] = (uint8_t)mqttCtrlHexByte(key[2 * i], key[2 * i + 1]);
   a.via = _mqtt_control.keyVia();
-  a.version = version != NULL ? version : FIRMWARE_VERSION;
+  a.version = version;
   a.region = region;
   a.name = _mesh._prefs.node_name;
   a.battery_mv = board.getBattMilliVolts();

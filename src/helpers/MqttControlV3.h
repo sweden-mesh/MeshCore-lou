@@ -69,6 +69,22 @@
 #define MCC3_ALIVE_SIZE        (1 + MCC3_NONCE_LEN + MCC3_ALIVE_PLAIN + MCC3_TAG_LEN)
 #define MCC3_ALIVE_B64         MQTTV2_B64_LEN(MCC3_ALIVE_SIZE)
 #define MCC3_ALIVE_MAX_VERSION 31
+
+// The version an alive message carries: the firmware version from "lou-" on. An Observer image's
+// tag, "lou-22rc-asarrc-observer-127d3347", is 33 characters and the field 31, which cut the build
+// hash; it is carried as "o-lou-22rc-asarrc-127d3347" instead (operator 2026-12-05). `ver` on the
+// console keeps the full name. Any other version is passed through from "lou-" (or whole).
+static inline const char* mcc3AliveVersion(const char* firmware, char* out, size_t size) {
+  const char* lou = strstr(firmware, "lou-");
+  if (lou == NULL) return firmware;
+  const char* obs = strstr(lou, "-observer-");
+  if (obs == NULL || size == 0) return lou;
+  const int head = (int)(obs - lou);
+  const char* tail = obs + strlen("-observer-");
+  if ((size_t)(2 + head + 1 + strlen(tail)) >= size) return lou;
+  snprintf(out, size, "o-%.*s-%s", head, lou, tail);
+  return out;
+}
 #define MCC3_ALIVE_MAX_REGION  29
 #define MCC3_ALIVE_MAX_NAME    32
 // The mesh road: an ANON_REQ of exactly the 136 bytes createAnonDatagram takes. The tag,
