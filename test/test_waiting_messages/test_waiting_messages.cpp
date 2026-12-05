@@ -150,6 +150,39 @@ TEST(WaitingFile, ARecordsLength) {
   EXPECT_FALSE(waitingLengthOk(173, 172));
 }
 
+TEST(WaitingLazySave, OffNeverSaves) {
+  WaitingLazySave w;
+  w.changed(0, 0);
+  EXPECT_FALSE(w.saveNow(10UL * 60000UL, 0));
+}
+
+TEST(WaitingLazySave, OnceAfterTheWaitAndOnlyWhenChanged) {
+  WaitingLazySave w;
+  EXPECT_FALSE(w.saveNow(0, 5)) << "nothing changed";
+  w.changed(1000, 5);
+  w.changed(2UL * 60000UL, 5);                       // rides along, does not move the wait
+  EXPECT_FALSE(w.saveNow(5UL * 60000UL, 5)) << "4 min 59 s after the first change";
+  EXPECT_TRUE(w.saveNow(5UL * 60000UL + 1000, 5));
+  EXPECT_FALSE(w.saveNow(6UL * 60000UL, 5)) << "once per wait";
+  w.changed(6UL * 60000UL, 5);
+  EXPECT_FALSE(w.saveNow(10UL * 60000UL, 5));
+  EXPECT_TRUE(w.saveNow(11UL * 60000UL, 5));
+}
+
+TEST(WaitingLazySave, AcrossTheMillisWrap) {
+  WaitingLazySave w;
+  w.changed(0xFFFFFFFFUL - 30000UL, 1);
+  EXPECT_FALSE(w.saveNow(0xFFFFFFFFUL, 1));
+  EXPECT_TRUE(w.saveNow(30001UL, 1));
+}
+
+TEST(WaitingLazySave, TheSettingIsOffOrOneToSixtyMinutes) {
+  EXPECT_TRUE(waitingSaveSettingOk(0));
+  EXPECT_TRUE(waitingSaveSettingOk(60));
+  EXPECT_FALSE(waitingSaveSettingOk(61));
+  EXPECT_FALSE(waitingSaveSettingOk(-1));
+}
+
 int main(int argc, char** argv) {
   ::testing::InitGoogleTest(&argc, argv);
   return RUN_ALL_TESTS();

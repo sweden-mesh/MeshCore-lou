@@ -164,6 +164,7 @@ private:
   uint32_t _power_lna_checked = 0;    // millis() of the last look at the amplifier
   bool _power_lna_none = false;       // the board has no amplifier it can switch
   LowBattery _low_battery;
+  WaitingLazySave _waiting_save;      // lou: `set waiting.save <minutes>` (helpers/WaitingMessages.h)
   QueueHandover _handover;            // the head of the queue stays until the app asks for the next
   BlockList _blocked;                 // senders whose chat messages are thrown away
   SosLimiter _sos_limit, _sos_clear_limit;   // one alarm, one all-clear a minute

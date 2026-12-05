@@ -33,6 +33,7 @@ Any other companion answers `Unknown command`. (The firmware's version is the st
 | `lowbatt` | `get lowbatt`, `set lowbatt <mV>\|off` | [companion-power.md](companion-power.md) |
 | `sos` | `sos`, `sos <lat>,<lon>`, `sos clear` | below |
 | `resend` | `get resend`, `set resend 0..5` | below |
+| `waitsave` | `get waiting.save`, `set waiting.save off\|1..60` | below |
 | `quiet` | `get quiet`, `set quiet.app on\|off`, `set quiet.hours off\|HH:MM-HH:MM` | below |
 | `privacy` | `get pos.round`, `set pos.round off\|100\|500\|1000` | below |
 | `block` | `block`, `block key <hex>`, `block name <name>`, `block del <n>`, `block clear` | below |
@@ -160,6 +161,11 @@ does; one that stops early is handed the last message again at its next start. A
 dropped in the middle, the message that was on its way is handed out again, so an app may see a
 message twice and should drop the copy (same sender, same sender time, same text). Messages
 waiting at a power-off (low battery, the `poweroff` command, the screen's menu) are saved, up to
-16 KB of the newest, and are there again after the next start.
+16 KB of the newest, and are there again after the next start. A crash, a pulled battery or a flat
+cell gives no warning, and loses them, although their senders were told they arrived. `set
+waiting.save <minutes>` (1 to 60; `off`, the default) also writes them at most once in that many
+minutes when the list changed, so such a loss is limited to what came in during the last wait;
+after a start the saved file is kept as the fallback until the next write, so the app may see a
+message it already took once more. `get waiting.save` shows the setting and how many wait.
 
 Every answer is at most 160 characters. An error starts with `Error`.

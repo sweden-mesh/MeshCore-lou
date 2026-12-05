@@ -224,6 +224,7 @@ bool MyMesh::Frame::isChannelMsg() const {
 }
 
 void MyMesh::addToOfflineQueue(const uint8_t frame[], int len) {
+  _waiting_save.changed(millis(), _prefs.lou_waiting_save);   // lou
   if (offline_queue_len >= OFFLINE_QUEUE_SIZE) {
     MESH_DEBUG_PRINTLN("WARN: offline_queue is full!");
     int pos = 0;
@@ -250,6 +251,7 @@ void MyMesh::addToOfflineQueue(const uint8_t frame[], int len) {
 
 int MyMesh::getFromOfflineQueue(uint8_t frame[]) {
   if (offline_queue_len > 0) {         // check offline queue
+    _waiting_save.changed(millis(), _prefs.lou_waiting_save);   // lou
     size_t len = offline_queue[0].len; // take from top of queue
     memcpy(frame, offline_queue[0].buf, len);
 
@@ -2328,7 +2330,7 @@ bool MyMesh::handleCommand(const char* command, uint32_t sender_timestamp, char*
     status.region_state = _prefs.default_scope_auto;
     status.region_named = _prefs.default_scope_name[0] != 0;
     status.lowbatt_mv = _prefs.lou_lowbatt;
-    status.has = "power,lowbatt,region,block,privacy,sos,quiet,resend"
+    status.has = "power,lowbatt,region,block,privacy,sos,quiet,resend,waitsave"
   #ifdef ENABLE_USB_INTERFACE
       ",usb"
   #endif
@@ -2437,6 +2439,27 @@ bool MyMesh::handleCommand(const char* command, uint32_t sender_timestamp, char*
       _prefs.lou_resend = (uint8_t)(value[0] - '0');
       savePrefs();
       sprintf(reply, "> %u", (unsigned)_prefs.lou_resend);
+    }
+    return true;
+  }
+
+  // lou: the lazy save of waiting messages (helpers/WaitingMessages.h). `get waiting.save`,
+  // `set waiting.save off|<1..60 minutes>`.
+  if (strcmp(command, "get waiting.save") == 0) {
+    if (_prefs.lou_waiting_save == 0) strcpy(reply, "> off");
+    else sprintf(reply, "> %u min (%d waiting)", (unsigned)_prefs.lou_waiting_save, offline_queue_len);
+    return true;
+  }
+  if (memcmp(command, "set waiting.save ", 17) == 0) {
+    const char* value = &command[17];
+    int minutes = strcmp(value, "off") == 0 ? 0 : (value[0] >= '0' && value[0] <= '9' ? atoi(value) : -1);
+    if (!waitingSaveSettingOk(minutes)) {
+      sprintf(reply, "Error, use off or 1 to %d (minutes)", WAITING_SAVE_MAX_MINUTES);
+    } else {
+      _prefs.lou_waiting_save = (uint8_t)minutes;
+      savePrefs();
+      if (minutes > 0) _waiting_save.changed(millis(), _prefs.lou_waiting_save);   // the list as it is now
+      if (minutes == 0) strcpy(reply, "> off"); else sprintf(reply, "> %d min", minutes);
     }
     return true;
   }
@@ -3051,6 +3074,7 @@ void MyMesh::checkSerialInterface() {
 void MyMesh::loop() {
   BaseChatMesh::loop();
   checkResends();
+  if (_waiting_save.saveNow(millis(), _prefs.lou_waiting_save)) saveWaitingMessages();   // lou
   // lou: a message handed to a link that is gone is handed out again.
   if (_handover.handed() && !_serial->isConnected()) _handover.linkLost();
 
@@ -3246,7 +3270,9 @@ void MyMesh::loadWaitingMessages() {
       offline_queue_len++;
     }
     file.close();
-    _store->removeFile(WAITING_FILE_NAME);
+    // With the lazy save on, the file stays: it is the copy a crash falls back to until the next
+    // save. A message the app took in between may then come again, which the app drops.
+    if (_prefs.lou_waiting_save == 0) _store->removeFile(WAITING_FILE_NAME);
   }
   lou_before_power_off = []() { the_mesh.saveWaitingMessages(); };
   lou_notify_silenced = []() { return the_mesh.notifySilencedNow(); };

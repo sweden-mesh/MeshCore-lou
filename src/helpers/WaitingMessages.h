@@ -39,6 +39,34 @@ public:
   void removed(int position) { if (position == 0) _handed = false; }
 };
 
+// --- 1b. the lazy save -------------------------------------------------------------------------
+// Operator 2026-12-05: "lazy-save, configurable, default off". With `set waiting.save <minutes>`
+// the list is written at most once in that many minutes, and only when it changed since the last
+// write: the first change starts the wait, later ones ride along. A crash then loses at most what
+// came in during that wait, against everything waiting when it is off. 0 is off; the save at an
+// orderly power-off stays either way.
+#define WAITING_SAVE_MAX_MINUTES 60
+
+struct WaitingLazySave {
+  bool dirty = false;
+  uint32_t due = 0;
+  void changed(uint32_t now_ms, uint8_t minutes) {
+    if (minutes == 0 || dirty) return;
+    dirty = true;
+    due = now_ms + (uint32_t)minutes * 60000UL;
+  }
+  // True once per wait, when the list changed and the wait is over.
+  bool saveNow(uint32_t now_ms, uint8_t minutes) {
+    if (minutes == 0 || !dirty || (int32_t)(now_ms - due) < 0) return false;
+    dirty = false;
+    return true;
+  }
+};
+
+static inline bool waitingSaveSettingOk(int minutes) {
+  return minutes >= 0 && minutes <= WAITING_SAVE_MAX_MINUTES;
+}
+
 // --- 2. the file ---------------------------------------------------------------------------------
 // [ 'L' 'W' ][ version 1 ][ count, 2 bytes LE ] then count times [ length 1 ][ the frame ].
 
