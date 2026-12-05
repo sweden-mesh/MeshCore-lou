@@ -2516,6 +2516,39 @@ bool MyMesh::handleCommand(const char* command, uint32_t sender_timestamp, char*
     return true;
   }
 
+#ifdef LOU_TEST_COMMANDS
+  // lou: bench-only commands, never in a release image (scripts/build-matrix.sh refuses the flag).
+  // `test file <path>`: whether a file is there and its size. `test save waiting`: what a power-off
+  // saves. `test damage key|prefs`: the first copy cut to half its size, for the second copies.
+  if (memcmp(command, "test file ", 10) == 0) {
+    File f = _store->openRead(&command[10]);
+    if (!f) { strcpy(reply, "> missing"); return true; }
+    sprintf(reply, "> %u bytes", (unsigned)f.size());
+    f.close();
+    return true;
+  }
+  if (strcmp(command, "test save waiting") == 0) {
+    saveWaitingMessages();
+    sprintf(reply, "> saved %d waiting", offline_queue_len);
+    return true;
+  }
+  if (strcmp(command, "test damage key") == 0 || strcmp(command, "test damage prefs") == 0) {
+    const char* name = command[12] == 'k' ? "/identity/_main.id" : "/prefs.json";
+    File in = _store->openRead(name);
+    if (!in) { strcpy(reply, "> missing"); return true; }
+    size_t half = in.size() / 2;
+    static uint8_t keep[512];
+    size_t n = in.read(keep, half < sizeof(keep) ? half : sizeof(keep));
+    in.close();
+    File out = _store->openForWrite(name);
+    if (!out) { strcpy(reply, "Error, cannot write"); return true; }
+    out.write(keep, n);
+    out.close();
+    sprintf(reply, "> %s cut to %u bytes", name, (unsigned)n);
+    return true;
+  }
+#endif
+
   if (strcmp(command, "reboot") == 0) {
     board.reboot(); // doesn't return
     return true;
