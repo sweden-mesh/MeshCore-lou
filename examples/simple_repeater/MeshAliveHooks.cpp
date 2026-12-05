@@ -58,7 +58,8 @@ bool Fork::buildAnnounce(uint8_t out[MALIVE_PAYLOAD]) {
   meshAliveDeriveKey(shared, MALIVE_LABEL, node_hex, sealing);
 
   const uint32_t now = _mesh.getRTCClock()->getCurrentTime();
-  const char* version = strstr(FIRMWARE_VERSION, "lou-");
+  char version_buf[MCC3_ALIVE_MAX_VERSION + 1];
+  const char* version = mcc3AliveVersion(FIRMWARE_VERSION, version_buf, sizeof(version_buf));
   MeshAlive a;
   a.boot = _mqtt_control.boots();
   a.sequence = ++_announce_sequence;
@@ -67,7 +68,7 @@ bool Fork::buildAnnounce(uint8_t out[MALIVE_PAYLOAD]) {
   a.last_counter = _mqtt_control.counter();
   a.flags = (FORK_AUTO_REPLY ? MCC3_ALIVE_AUTO_REPLY : 0) | (a.clock != 0 ? MCC3_ALIVE_CLOCK_SET : 0);
   a.battery_mv = _announce_mv = board.getBattMilliVolts();
-  a.version = version != NULL ? version : FIRMWARE_VERSION;
+  a.version = version;
   a.name = _mesh._prefs.node_name;
   meshAliveBuild(sealing, owner, _mesh.self_id.pub_key, &a,
                  [](void* ctx, uint8_t sig[MCC3_SIG_LEN], const uint8_t* msg, size_t len) {
