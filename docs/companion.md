@@ -56,8 +56,11 @@ Bytes.
 
 The T1000-E and the T-Echo Card grow about 3.6 KB more than the RAK 4631. Part of the gap was
 single-precision trigonometry that position rounding's one `cosf` pulled into boards that link no
-other; a table replaced it (3.5 KB back on the T1000-E). The rest is board code lou reaches only
-there (the buzzer's quiet rule in the screen task, the LR1110's receive duty cycle). RAM is the image's static memory, of which about 0.7 KB is the four messages the radio may
+other; a table replaced it (3.5 KB back on the T1000-E). Some of the rest is board code lou reaches
+only there (the buzzer's quiet rule in the screen task, the LR1110's receive duty cycle, about
+0.6 KB); the remainder is not yet explained.
+
+RAM is the image's static memory, of which about 0.7 KB is the four messages the radio may
 be trying again. The RAK 4631 is the tightest of the four at 75 % of its flash. All 93 were built on
 2026-12-05: 90 fit, three do not. The LilyGo T-Lora V2.1-1.6 is 3 605 bytes over its 1 920 KB
 slot; the Station G2 and Station G3 are 27 037 and 28 937 bytes over their 1 280 KB slot (stock
