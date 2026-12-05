@@ -18,6 +18,20 @@
 
 #define POS_METRES_PER_DEGREE  111320.0   // one degree of latitude; of longitude at the equator
 
+// cos(latitude) for a column's width, from a table every 10 degrees with straight lines between:
+// within 0.4 % of cos at every latitude a person stands on, and no trigonometry linked in. A
+// cosf here brought 3.7 KB of the C library's single-precision trigonometry into boards that
+// link no other (backlog L22-X7, X32). Symmetric in the sign of the latitude.
+static inline double positionCosLatitude(double lat_deg) {
+  static const float table[10] = {1.0f, 0.98481f, 0.93969f, 0.86603f, 0.76604f,
+                                  0.64279f, 0.5f, 0.34202f, 0.17365f, 0.0f};
+  double a = lat_deg < 0 ? -lat_deg : lat_deg;
+  if (a >= 90.0) return 0.0;
+  int i = (int)(a / 10.0);
+  double f = (a - i * 10.0) / 10.0;
+  return table[i] + (table[i + 1] - table[i]) * f;
+}
+
 static inline bool positionRoundingOk(uint32_t metres) {
   return metres == POS_ROUND_OFF || metres == POS_ROUND_100M || metres == POS_ROUND_500M || metres == POS_ROUND_1KM;
 }
@@ -30,7 +44,7 @@ static inline void roundPosition(uint16_t metres, double* lat, double* lon) {
   double lat_centre = (floor(*lat / lat_step) + 0.5) * lat_step;
   // A degree of longitude shrinks towards the poles. The width is taken at the square's own
   // centre, so every position in the square gets the same columns.
-  double shrink = cosf((float)(lat_centre * 0.017453292519943295));   // single precision is plenty for a width, and smaller
+  double shrink = positionCosLatitude(lat_centre);
   if (shrink < 0.01) shrink = 0.01;   // at the poles: columns 100 times wider than asked, never a division by zero
   double lon_step = lat_step / shrink;
   *lat = lat_centre;

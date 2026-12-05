@@ -114,6 +114,16 @@ TEST(TelemetryPosition, AChosenContactGetsItExactAndEveryoneGetsItRounded) {
   EXPECT_FALSE(telemetryPositionRounded(POS_ROUND_OFF, true));
 }
 
+TEST(PositionCos, WithinAFewTenthsOfAPerCentOfCosAtEveryWholeDegree) {
+  for (int d = -89; d <= 89; d++) {
+    const double want = cos(d * 0.017453292519943295);
+    EXPECT_NEAR(want, positionCosLatitude(d), 0.0040) << d << " degrees";
+  }
+  EXPECT_DOUBLE_EQ(1.0, positionCosLatitude(0));
+  EXPECT_DOUBLE_EQ(0.0, positionCosLatitude(90));
+  EXPECT_DOUBLE_EQ(0.0, positionCosLatitude(-95)) << "beyond the pole: no width, the caller's floor holds";
+}
+
 int main(int argc, char** argv) {
   ::testing::InitGoogleTest(&argc, argv);
   return RUN_ALL_TESTS();
