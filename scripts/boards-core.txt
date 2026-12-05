@@ -6,6 +6,13 @@
 # Left out: ThinkNode_M8_repeater, which does not link in MeshCore 1.18.0 with or without the
 # fork (EnvironmentSensorManager is not built into that env).
 #
+#
+# Added 2026-12-05 (backlog L22-5b), new in MeshCore 1.19 and fitting asarrc at 16-62 % of flash:
+# heltec_meshpocket_v2_repeater, heltec_rc52_repeater, heltec_rc52_without_display_repeater,
+# Pico2W_repeater, WioTrackerL1Eink_repeater.
+# Left out: LilyGo_T3_STM32_repeater and nucleo_wl55jc_repeater, new in 1.19, which overflow even
+# the small images (asar 98 % on the nucleo, asrc does not link).
+#
 GAT562_30S_Mesh_Kit_repeater
 GAT562_Mesh_EVB_Pro_repeater
 GAT562_Mesh_Tracker_Pro_repeater
@@ -15,8 +22,11 @@ Heltec_ct62_repeater
 Heltec_E213_repeater
 Heltec_E290_repeater
 Heltec_mesh_solar_repeater
+heltec_meshpocket_v2_repeater
 heltec_rc32_repeater
 heltec_rc32_without_display_repeater
+heltec_rc52_repeater
+heltec_rc52_without_display_repeater
 Heltec_t096_repeater
 Heltec_t114_repeater
 Heltec_t114_without_display_repeater
@@ -61,6 +71,7 @@ Minewsemi_me25ls01_repeater
 muzi_base_duo_repeater
 muzi_base_uno_repeater
 Nano_G2_Ultra_repeater
+Pico2W_repeater
 PicoW_repeater
 ProMicro_repeater
 R1Neo_repeater
@@ -94,6 +105,7 @@ wio-e5_repeater
 wio_wm1110_repeater
 WioTrackerL1-1W_repeater
 WioTrackerL1_repeater
+WioTrackerL1Eink_repeater
 Xiao_C3_repeater
 Xiao_nrf52_repeater
 Xiao_rp2040_repeater
