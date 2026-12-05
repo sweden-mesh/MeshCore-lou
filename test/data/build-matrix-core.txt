@@ -7,8 +7,11 @@ Heltec_ct62_repeater asarrc flags='-DWITH_AUTO_SCOPE=1 -DWITH_AUTO_REPLY=1 -DWIT
 Heltec_E213_repeater asarrc flags='-DWITH_AUTO_SCOPE=1 -DWITH_AUTO_REPLY=1 -DWITH_MQTT_COMMAND=1' version=<mcu>-v1.19.0-lou-14-asarrc variant=Heltec_E213_repeater-asarrc
 Heltec_E290_repeater asarrc flags='-DWITH_AUTO_SCOPE=1 -DWITH_AUTO_REPLY=1 -DWITH_MQTT_COMMAND=1' version=<mcu>-v1.19.0-lou-14-asarrc variant=Heltec_E290_repeater-asarrc
 Heltec_mesh_solar_repeater asarrc flags='-DWITH_AUTO_SCOPE=1 -DWITH_AUTO_REPLY=1 -DWITH_MQTT_COMMAND=1' version=<mcu>-v1.19.0-lou-14-asarrc variant=Heltec_mesh_solar_repeater-asarrc
+heltec_meshpocket_v2_repeater asarrc flags='-DWITH_AUTO_SCOPE=1 -DWITH_AUTO_REPLY=1 -DWITH_MQTT_COMMAND=1' version=<mcu>-v1.19.0-lou-14-asarrc variant=heltec_meshpocket_v2_repeater-asarrc
 heltec_rc32_repeater asarrc flags='-DWITH_AUTO_SCOPE=1 -DWITH_AUTO_REPLY=1 -DWITH_MQTT_COMMAND=1' version=<mcu>-v1.19.0-lou-14-asarrc variant=heltec_rc32_repeater-asarrc
 heltec_rc32_without_display_repeater asarrc flags='-DWITH_AUTO_SCOPE=1 -DWITH_AUTO_REPLY=1 -DWITH_MQTT_COMMAND=1' version=<mcu>-v1.19.0-lou-14-asarrc variant=heltec_rc32_without_display_repeater-asarrc
+heltec_rc52_repeater asarrc flags='-DWITH_AUTO_SCOPE=1 -DWITH_AUTO_REPLY=1 -DWITH_MQTT_COMMAND=1' version=<mcu>-v1.19.0-lou-14-asarrc variant=heltec_rc52_repeater-asarrc
+heltec_rc52_without_display_repeater asarrc flags='-DWITH_AUTO_SCOPE=1 -DWITH_AUTO_REPLY=1 -DWITH_MQTT_COMMAND=1' version=<mcu>-v1.19.0-lou-14-asarrc variant=heltec_rc52_without_display_repeater-asarrc
 Heltec_t096_repeater asarrc flags='-DWITH_AUTO_SCOPE=1 -DWITH_AUTO_REPLY=1 -DWITH_MQTT_COMMAND=1' version=<mcu>-v1.19.0-lou-14-asarrc variant=Heltec_t096_repeater-asarrc
 Heltec_t114_repeater asarrc flags='-DWITH_AUTO_SCOPE=1 -DWITH_AUTO_REPLY=1 -DWITH_MQTT_COMMAND=1' version=<mcu>-v1.19.0-lou-14-asarrc variant=Heltec_t114_repeater-asarrc
 Heltec_t114_without_display_repeater asarrc flags='-DWITH_AUTO_SCOPE=1 -DWITH_AUTO_REPLY=1 -DWITH_MQTT_COMMAND=1' version=<mcu>-v1.19.0-lou-14-asarrc variant=Heltec_t114_without_display_repeater-asarrc
@@ -53,6 +56,7 @@ Minewsemi_me25ls01_repeater asarrc flags='-DWITH_AUTO_SCOPE=1 -DWITH_AUTO_REPLY=
 muzi_base_duo_repeater asarrc flags='-DWITH_AUTO_SCOPE=1 -DWITH_AUTO_REPLY=1 -DWITH_MQTT_COMMAND=1' version=<mcu>-v1.19.0-lou-14-asarrc variant=muzi_base_duo_repeater-asarrc
 muzi_base_uno_repeater asarrc flags='-DWITH_AUTO_SCOPE=1 -DWITH_AUTO_REPLY=1 -DWITH_MQTT_COMMAND=1' version=<mcu>-v1.19.0-lou-14-asarrc variant=muzi_base_uno_repeater-asarrc
 Nano_G2_Ultra_repeater asarrc flags='-DWITH_AUTO_SCOPE=1 -DWITH_AUTO_REPLY=1 -DWITH_MQTT_COMMAND=1' version=<mcu>-v1.19.0-lou-14-asarrc variant=Nano_G2_Ultra_repeater-asarrc
+Pico2W_repeater asarrc flags='-DWITH_AUTO_SCOPE=1 -DWITH_AUTO_REPLY=1 -DWITH_MQTT_COMMAND=1' version=<mcu>-v1.19.0-lou-14-asarrc variant=Pico2W_repeater-asarrc
 PicoW_repeater asarrc flags='-DWITH_AUTO_SCOPE=1 -DWITH_AUTO_REPLY=1 -DWITH_MQTT_COMMAND=1' version=<mcu>-v1.19.0-lou-14-asarrc variant=PicoW_repeater-asarrc
 ProMicro_repeater asarrc flags='-DWITH_AUTO_SCOPE=1 -DWITH_AUTO_REPLY=1 -DWITH_MQTT_COMMAND=1' version=<mcu>-v1.19.0-lou-14-asarrc variant=ProMicro_repeater-asarrc
 R1Neo_repeater asarrc flags='-DWITH_AUTO_SCOPE=1 -DWITH_AUTO_REPLY=1 -DWITH_MQTT_COMMAND=1' version=<mcu>-v1.19.0-lou-14-asarrc variant=R1Neo_repeater-asarrc
@@ -82,6 +86,7 @@ Waveshare_S3_LR1121_repeater asarrc flags='-DWITH_AUTO_SCOPE=1 -DWITH_AUTO_REPLY
 wio_wm1110_repeater asarrc flags='-DWITH_AUTO_SCOPE=1 -DWITH_AUTO_REPLY=1 -DWITH_MQTT_COMMAND=1' version=<mcu>-v1.19.0-lou-14-asarrc variant=wio_wm1110_repeater-asarrc
 WioTrackerL1-1W_repeater asarrc flags='-DWITH_AUTO_SCOPE=1 -DWITH_AUTO_REPLY=1 -DWITH_MQTT_COMMAND=1' version=<mcu>-v1.19.0-lou-14-asarrc variant=WioTrackerL1-1W_repeater-asarrc
 WioTrackerL1_repeater asarrc flags='-DWITH_AUTO_SCOPE=1 -DWITH_AUTO_REPLY=1 -DWITH_MQTT_COMMAND=1' version=<mcu>-v1.19.0-lou-14-asarrc variant=WioTrackerL1_repeater-asarrc
+WioTrackerL1Eink_repeater asarrc flags='-DWITH_AUTO_SCOPE=1 -DWITH_AUTO_REPLY=1 -DWITH_MQTT_COMMAND=1' version=<mcu>-v1.19.0-lou-14-asarrc variant=WioTrackerL1Eink_repeater-asarrc
 Xiao_C3_repeater asarrc flags='-DWITH_AUTO_SCOPE=1 -DWITH_AUTO_REPLY=1 -DWITH_MQTT_COMMAND=1' version=<mcu>-v1.19.0-lou-14-asarrc variant=Xiao_C3_repeater-asarrc
 Xiao_nrf52_repeater asarrc flags='-DWITH_AUTO_SCOPE=1 -DWITH_AUTO_REPLY=1 -DWITH_MQTT_COMMAND=1' version=<mcu>-v1.19.0-lou-14-asarrc variant=Xiao_nrf52_repeater-asarrc
 Xiao_rp2040_repeater asarrc flags='-DWITH_AUTO_SCOPE=1 -DWITH_AUTO_REPLY=1 -DWITH_MQTT_COMMAND=1' version=<mcu>-v1.19.0-lou-14-asarrc variant=Xiao_rp2040_repeater-asarrc
