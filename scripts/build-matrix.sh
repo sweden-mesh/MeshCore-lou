@@ -228,6 +228,9 @@ for combo in $COMBOS; do
     # ESP32 build reports twice (build.sh builds the merged image too); the first is the image.
     sed -nE 's/^(RAM|Flash):.*used ([0-9]+) bytes from ([0-9]+) bytes.*/\2 \3/p' "$LOGS/$variant.log" \
       | head -2 | tr '\n' ' ' > "$LOGS/$variant.size"
+    # And the framework the image was built against, as PlatformIO names it: lou's ESP32 core says
+    # `+lou` in its version, so the report shows which core every ESP32 image got (L22-X11).
+    sed -nE 's/^ - framework-[A-Za-z0-9_-]+ @ ([^ ]+).*/\1/p' "$LOGS/$variant.log" | head -1 >> "$LOGS/$variant.size"
     cp out/"$env"-*.bin out/"$env"-*.uf2 out/"$env"-*.zip out/"$env"-*.hex "$OUT"/ 2>/dev/null || true
     # The manifest the image will ask for, unsigned: the signatures are added on the
     # release host and nowhere else (scripts/manifest.py, docs/ota.md).

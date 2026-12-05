@@ -166,18 +166,19 @@ jobs:
           python3 - > report.md <<'EOF'
           import json, os
           rows = json.loads(os.environ["PLAN"])
-          print("| base | board | features | built | RAM used / of | flash used / of |")
-          print("|---|---|---|---|---|---|")
+          print("| base | board | features | built | RAM used / of | flash used / of | framework |")
+          print("|---|---|---|---|---|---|---|")
           built = 0
           rows = [dict(r, combo=c) for r in rows for c in r["combo"].split()]
           for r in sorted(rows, key=lambda r: (r["base"], r["env"], r["combo"])):
               f = os.path.join("sizes", f'{r["env"]}-{r["combo"]}.size')
               n = open(f).read().split() if os.path.exists(f) else []
-              ok = len(n) == 4
+              ok = len(n) >= 4
               built += ok
               ram = f"{n[0]} / {n[1]}" if ok else ""
               flash = f"{n[2]} / {n[3]}" if ok else ""
-              print(f'| {r["base"]} | {r["env"]} | {r["combo"]} | {"yes" if ok else "**no**"} | {ram} | {flash} |')
+              core = n[4] if len(n) > 4 else ""
+              print(f'| {r["base"]} | {r["env"]} | {r["combo"]} | {"yes" if ok else "**no**"} | {ram} | {flash} | {core} |')
           print(f"\n{built} of {len(rows)} images built.")
           EOF
           cat report.md >> "$GITHUB_STEP_SUMMARY"
