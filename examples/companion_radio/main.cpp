@@ -140,9 +140,18 @@ void halt() {
 static void loopDuringDisplayRefresh();
 #endif
 
+// lou: bench-only start timing (backlog L22-X21), never in a release: the milliseconds after each step.
+#ifdef LOU_BOOT_TIMES
+  #define LOU_BOOT_MARK(step) Serial.printf("boot %lu ms %s\n", (unsigned long) millis(), step)
+#else
+  #define LOU_BOOT_MARK(step)
+#endif
+
 void setup() {
   Serial.begin(115200);
+  LOU_BOOT_MARK("serial");
   board.begin();
+  LOU_BOOT_MARK("board");
 
 #ifdef HAS_EXTERNAL_WATCHDOG
   external_watchdog.begin();
@@ -161,7 +170,9 @@ void setup() {
   }
 #endif
 
+  LOU_BOOT_MARK("display");
   if (!radio_init()) { halt(); }
+  LOU_BOOT_MARK("radio");
 
   fast_rng.begin(radio_driver.getRngSeed());
 
@@ -187,8 +198,11 @@ void setup() {
   the_mesh.begin();
 #elif defined(ESP32)
   SPIFFS.begin(true);
+  LOU_BOOT_MARK("file system");
   store.begin();
+  LOU_BOOT_MARK("store");
   the_mesh.begin();
+  LOU_BOOT_MARK("mesh");
 #else
   #error "need to define filesystem"
 #endif
@@ -221,6 +235,7 @@ void setup() {
     ble_name = the_mesh.getNodePrefs()->ble_name;
   }
   bluetooth_interface.begin((const char *) prefix, ble_name, the_mesh.getBLEPin());
+  LOU_BOOT_MARK("bluetooth");
   interface_manager.addInterface(InterfaceType::Bluetooth, &bluetooth_interface);
 #endif
 
@@ -270,7 +285,9 @@ void setup() {
 
 // add usb interface
 #if defined(ENABLE_USB_INTERFACE)
+  LOU_BOOT_MARK("wifi");
   usb_serial_interface.begin(Serial);
+  LOU_BOOT_MARK("usb");
   interface_manager.addInterface(InterfaceType::USB, &usb_serial_interface);
 #endif
 
@@ -338,6 +355,7 @@ void setup() {
 #endif
 
   board.onBootComplete();
+  LOU_BOOT_MARK("setup done");
 }
 
 // Work that must keep running even while the UI is blocked (e.g. by an e-ink refresh).
