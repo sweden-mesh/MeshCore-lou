@@ -58,7 +58,8 @@ into. RAM is the image's static memory, of which about 0.7 KB is the four messag
 be trying again. The RAK 4631 is the tightest of the four at 75 % of its flash. All 93 were built on
 2026-12-05: 90 fit, three do not. The LilyGo T-Lora V2.1-1.6 is 3 605 bytes over its 1 920 KB
 slot; the Station G2 and Station G3 are 27 037 and 28 937 bytes over their 1 280 KB slot (stock
-MeshCore 1.19 leaves them about 4 KB). They get no lou companion image until that is settled.
+MeshCore 1.19 leaves them about 4 KB). The operator decided on 2026-12-05 that they get no lou companion image: they run
+stock MeshCore, and the build list leaves them out.
 
 ## What has been run, and what has not
 

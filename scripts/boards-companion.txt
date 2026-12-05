@@ -3,6 +3,9 @@
 # one the combined image grows from (Bluetooth and USB in one file); envs upstream switches off
 # with a trailing underscore are left out.
 #
+# Left out by the operator's decision of 2026-12-05 (lou-22 does not fit their program slot;
+# stock MeshCore only): LilyGo_TLora_V2_1_1_6, Station_G2, Station_G3_ESP32.
+#
 DFRobot_LoRaWAN_ESP32S3_companion_radio_ble
 Ebyte_EoRa-S3_companion_radio_ble
 GAT562_30S_Mesh_Kit_companion_radio_ble
@@ -31,7 +34,6 @@ LilyGo_T3S3_sx1276_companion_radio_ble
 LilyGo_TBeam_1W_companion_radio_ble
 LilyGo_TDeck_companion_radio_ble
 LilyGo_TETH_Elite_sx1262_companion_radio_ble
-LilyGo_TLora_V2_1_1_6_companion_radio_ble
 LilyGo_T_Impulse_Plus_companion_radio_ble
 M5Stack_Unit_C6L_companion_radio_ble
 MeshTracker_X1_companion_radio_ble
@@ -50,8 +52,6 @@ RAK_3401_companion_radio_ble
 RAK_4631_companion_radio_ble
 RAK_WisMesh_Tag_companion_radio_ble
 SenseCap_Solar_companion_radio_ble
-Station_G2_companion_radio_ble
-Station_G3_ESP32_companion_radio_ble
 T_Beam_S3_Supreme_SX1262_companion_radio_ble
 Tbeam_SX1262_companion_radio_ble
 Tbeam_SX1276_companion_radio_ble
