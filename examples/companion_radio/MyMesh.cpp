@@ -1073,8 +1073,17 @@ MyMesh::MyMesh(mesh::Radio &radio, mesh::RNG &rng, mesh::RTCClock &rtc, SimpleMe
 #endif
 }
 
+// lou: bench-only start timing inside begin (backlog L22-X21, X34), never in a release.
+#ifdef LOU_BOOT_TIMES
+  #define LOU_BEGIN_MARK(step) Serial.printf("begin %lu ms %s\n", (unsigned long) millis(), step)
+#else
+  #define LOU_BEGIN_MARK(step)
+#endif
+
 void MyMesh::begin() {
+  LOU_BEGIN_MARK("start");
   BaseChatMesh::begin();
+  LOU_BEGIN_MARK("base");
 
   if (!loadIdentityFromTwoCopies()) {
     self_id = radio_new_identity(); // create new random identity
@@ -1088,6 +1097,7 @@ void MyMesh::begin() {
   }
 
 // if name is provided as a build flag, use that as default node name instead
+  LOU_BEGIN_MARK("identity");
 #ifdef ADVERT_NAME
   strcpy(_prefs.node_name, ADVERT_NAME);
 #else
@@ -1110,7 +1120,9 @@ void MyMesh::begin() {
 
   // load persisted prefs
   _store->loadPrefs(_prefs);
+  LOU_BEGIN_MARK("prefs");
   keepPrefsInTwoCopies();
+  LOU_BEGIN_MARK("prefs copies");
   sensors.node_lat = _prefs.node_lat;
   sensors.node_lon = _prefs.node_lon;
 
@@ -1133,11 +1145,15 @@ void MyMesh::begin() {
 
   resetContacts();
   _store->loadContacts(this);
+  LOU_BEGIN_MARK("contacts");
   bootstrapRTCfromContacts();
   addChannel("Public", PUBLIC_GROUP_PSK); // pre-configure public channel
   _store->loadChannels(this);
+  LOU_BEGIN_MARK("channels");
   loadWaitingMessages();
+  LOU_BEGIN_MARK("waiting");
   loadBlocked();
+  LOU_BEGIN_MARK("blocked");
 
   radio_driver.setParams(_prefs.freq, _prefs.bw, _prefs.sf, _prefs.cr);
   _power_rx_applied = 0xFF;
@@ -1145,6 +1161,7 @@ void MyMesh::begin() {
   radio_driver.setRxBoostedGainMode(_prefs.rx_boosted_gain);
 
   board.attachDynamicPrefs(_prefs.getCustom());
+  LOU_BEGIN_MARK("radio params");
 
   MESH_DEBUG_PRINTLN("RX Boosted Gain Mode: %s",
                      radio_driver.getRxBoostedGainMode() ? "Enabled" : "Disabled");
@@ -3185,17 +3202,17 @@ bool MyMesh::sendOnSosChannel(const char* text) {
 void MyMesh::loadBlocked() {
   uint8_t bytes[BLOCK_FILE_LEN];
   File file = _store->openRead(BLOCK_FILE_NAME);
-  if (!file) return;
-  int n = file.read(bytes, sizeof(bytes));
-  file.close();
+  int n = file ? file.read(bytes, sizeof(bytes)) : 0;
+  if (file) file.close();
+  if (n <= 0) {
+    saveBlocked();   // none yet: an empty list, so the next start finds the file at once
+    return;
+  }
   _blocked.fromBytes(bytes, n);
 }
 
+// lou: written also when empty, for the same reason as the waiting messages' file (L22-X34).
 void MyMesh::saveBlocked() {
-  if (_blocked.count() == 0) {
-    _store->removeFile(BLOCK_FILE_NAME);
-    return;
-  }
   uint8_t bytes[BLOCK_FILE_LEN];
   _blocked.toBytes(bytes);
   File file = _store->openForWrite(BLOCK_FILE_NAME);
@@ -3247,13 +3264,13 @@ bool MyMesh::notifySilencedNow() {
 void (*lou_before_power_off)() = NULL;
 
 // One write per power-off: the newest waiting messages, as many as the file may hold.
+// lou: the file is kept, with a count of 0 when nothing waits. On SPIFFS a file that is not there
+// costs a scan of the whole file system at every look (0.57 s on a Heltec V4, backlog L22-X34).
 void MyMesh::saveWaitingMessages() {
-  _store->removeFile(WAITING_FILE_NAME);
-  if (offline_queue_len <= 0) return;
   static uint8_t lens[OFFLINE_QUEUE_SIZE];
   for (int i = 0; i < offline_queue_len; i++) lens[i] = offline_queue[i].len;
-  int first = waitingFirstToSave(lens, offline_queue_len);
-  if (first >= offline_queue_len) return;
+  int first = offline_queue_len > 0 ? waitingFirstToSave(lens, offline_queue_len) : 0;
+  if (first > offline_queue_len) first = offline_queue_len;
   File file = _store->openForWrite(WAITING_FILE_NAME);
   if (!file) return;
   uint8_t header[WAITING_HEADER_LEN];
@@ -3283,9 +3300,17 @@ void MyMesh::loadWaitingMessages() {
       offline_queue_len++;
     }
     file.close();
-    // With the lazy save on, the file stays: it is the copy a crash falls back to until the next
-    // save. A message the app took in between may then come again, which the app drops.
-    if (_prefs.lou_waiting_save == 0) _store->removeFile(WAITING_FILE_NAME);
+    // With the lazy save on, the file stays as it is: it is the copy a crash falls back to until
+    // the next save (a message the app took in between may then come again, which the app drops).
+    // Without it, what was read is emptied, so it is not given twice; the file itself stays.
+    if (_prefs.lou_waiting_save == 0 && count != 0) {
+      const int held = offline_queue_len;
+      offline_queue_len = 0;
+      saveWaitingMessages();
+      offline_queue_len = held;
+    }
+  } else {
+    saveWaitingMessages();   // no file yet: an empty one, so the next start finds it at once
   }
   lou_before_power_off = []() { the_mesh.saveWaitingMessages(); };
   lou_notify_silenced = []() { return the_mesh.notifySilencedNow(); };
