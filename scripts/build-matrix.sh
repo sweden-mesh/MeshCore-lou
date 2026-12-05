@@ -106,6 +106,7 @@ export OTA_MANIFEST_BASE_DEV_URL="${OTA_MANIFEST_BASE_DEV_URL:-https://github.co
 # combination never has two names.
 flags_for() {
   local combo="$1" rest="$1" flags=""
+  case "${PLATFORMIO_BUILD_FLAGS:-}" in *LOU_TEST_COMMANDS*) echo "LOU_TEST_COMMANDS is for bench images built by hand, never by this script" >&2; exit 1 ;; esac
   if [ "$KIND" = companion ]; then
     [ "$combo" = co ] || return 1
     echo "-DLOU_COMPANION=1 -DENABLE_USB_INTERFACE=1"
