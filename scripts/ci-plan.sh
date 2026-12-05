@@ -34,6 +34,8 @@ plan() {
   if [ -n "${BOARDS:-}" ] && [ "$BOARDS" != all ]; then
     if [ $FROM -eq 1 ]; then have=$(awk '{print $1}' "$src"); else have=$(cd "$src" && bash scripts/build-matrix.sh -n -c ar -b all | awk '{print $1}'); fi
     for e in $BOARDS; do
+      # A companion is no board of either repeater base, and its own plan says what it builds.
+      case "$e" in *_companion_radio_*) continue ;; esac
       if grep -qxF -- "$e" <<< "$have"; then keep="$keep $e"; else skip="$skip $e"; fi
     done
     [ -n "$skip" ] && echo "$base: skipped$skip, not a board of this base" >&2
