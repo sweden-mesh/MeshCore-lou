@@ -100,3 +100,43 @@ int main(int argc, char** argv) {
   ::testing::InitGoogleTest(&argc, argv);
   return RUN_ALL_TESTS();
 }
+
+// An alarm heard (L22-C10b).
+TEST(SosHeard, OnlyOnTheSosChannel) {
+  EXPECT_TRUE(sosHeardAlarm("#sos", "Kent: !SOS 57.7800,14.1600 bat80%"));
+  EXPECT_TRUE(sosHeardAlarm("#SOS", "Kent: !SOS no GPS bat80%"));
+  EXPECT_FALSE(sosHeardAlarm("#sosa", "Kent: !SOS no GPS bat80%"));
+  EXPECT_FALSE(sosHeardAlarm("#so", "Kent: !SOS no GPS bat80%"));
+  EXPECT_FALSE(sosHeardAlarm("Public", "Kent: !SOS no GPS bat80%"));
+  EXPECT_FALSE(sosHeardAlarm("#sos", "Kent: hello"));
+}
+
+TEST(SosHeard, TheAllClearIsNotAnAlarm) {
+  char text[SOS_TEXT_MAX];
+  sosAllClearText(50, text, sizeof(text));
+  EXPECT_FALSE(sosHeardAlarm("#sos", text));
+  EXPECT_TRUE(sosHeardAllClear("#sos", text));
+  EXPECT_FALSE(sosHeardAllClear("Public", text));
+  EXPECT_FALSE(sosHeardAllClear("#sos", "!SOS no GPS !ALLCLEAR"));   // an alarm wins
+}
+
+TEST(SosHeard, SoundsAtOnceThenEveryRepeatUntilStopped) {
+  SosHeard a;
+  EXPECT_FALSE(a.due(1000));
+  a.start(1000);
+  EXPECT_TRUE(a.active());
+  EXPECT_TRUE(a.due(1000));
+  EXPECT_FALSE(a.due(1000 + SOS_HEARD_REPEAT_MILLIS - 1));
+  EXPECT_TRUE(a.due(1000 + SOS_HEARD_REPEAT_MILLIS));
+  a.stop();
+  EXPECT_FALSE(a.active());
+  EXPECT_FALSE(a.due(1000 + 10 * SOS_HEARD_REPEAT_MILLIS));
+}
+
+TEST(SosHeard, RepeatsAcrossTheMillisWrap) {
+  SosHeard a;
+  a.start(0xFFFFF000UL);
+  EXPECT_TRUE(a.due(0xFFFFF000UL));
+  EXPECT_FALSE(a.due(0xFFFFFFFFUL));
+  EXPECT_TRUE(a.due(0xFFFFF000UL + SOS_HEARD_REPEAT_MILLIS));
+}

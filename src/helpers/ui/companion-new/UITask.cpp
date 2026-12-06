@@ -971,6 +971,9 @@ void UITask::onMessageRecv(mesh::Packet *pkt, const ContactInfo &from, uint8_t t
 }
 
 void UITask::onChannelMessageRecv(mesh::Packet *pkt, ChannelDetails& channel_details, const char* text) {
+  // lou: an alarm heard on #sos sounds until a button is pressed; the all-clear ends it (L22-C10b)
+  if (sosHeardAllClear(channel_details.name, text)) _sos_heard.stop();
+  else if (sosHeardAlarm(channel_details.name, text)) _sos_heard.start(millis());
   uint8_t path_count = pkt->isRouteFlood() ? pkt->getPathHashCount() : 0xFF;
   ((MsgPreviewScreen *) msg_preview)->addPreview(path_count, channel_details.name, text);
   setCurrScreen(msg_preview);
@@ -1210,6 +1213,9 @@ void UITask::loop() {
 #endif
 #endif
 
+  // lou: the first press after an alarm heard acknowledges it and does nothing else
+  if (c != 0 && _sos_heard.active()) { _sos_heard.stop(); c = 0; }
+  if (_sos_heard.due(millis())) soundSosHeard();
   if (c != 0 && curr) {
     curr->handleInput(c);
     _auto_off = millis() + _node_prefs->ui_auto_off_delay * 1000;   // extend auto-off timer
@@ -1412,4 +1418,21 @@ void UITask::toggleBuzzer() {
     showAlert(buzzer.isQuiet() ? "Buzzer: OFF" : "Buzzer: ON", 800);
     _next_refresh = 0;  // trigger refresh
   #endif
+}
+
+// lou: an alarm heard on #sos (L22-C10b). Not through notify(): quiet hours and a connected app do
+// not silence it. The owner's own buzzer switch still does (the screen and vibration remain).
+void UITask::soundSosHeard() {
+  if (_display != NULL) {
+    if (!_display->isOn()) _display->turnOn(_node_prefs->ui_max_partial);
+    _auto_off = millis() + _node_prefs->ui_auto_off_delay * 1000;
+    _next_refresh = 100;
+  }
+  showAlert("SOS heard! Press", SOS_HEARD_REPEAT_MILLIS);
+#ifdef PIN_BUZZER
+  buzzer.play("sos:d=8,o=6,b=180:e7,c7,e7,c7,e7,c7");
+#endif
+#ifdef PIN_VIBRATION
+  vibration.trigger();
+#endif
 }

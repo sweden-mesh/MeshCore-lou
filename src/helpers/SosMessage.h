@@ -80,3 +80,45 @@ public:
   }
   void sent(uint32_t now) { _last = now; _sent = true; }
 };
+
+// An alarm heard (lou-22, L22-C10b). A radio with a buzzer, a vibration motor or a screen sounds
+// an alarm from someone else at once, quiet hours or not, and keeps sounding it until a button is
+// pressed: today only an app would notify, and a phone may be asleep or out of reach. Only on the
+// channel #sos, read as FieldMesh reads it (any text with "!SOS" in it); "!SOS" in any other
+// channel is someone talking. The all-clear heard on #sos ends it too.
+
+#define SOS_HEARD_REPEAT_MILLIS  15000UL   // the alarm sounds again this often until pressed
+
+static inline bool sosIsChannel(const char* channel_name) {
+  const char* want = SOS_CHANNEL_NAME;
+  for (; *want; want++, channel_name++) {
+    char c = *channel_name;
+    if (c >= 'A' && c <= 'Z') c = (char)(c - 'A' + 'a');
+    if (c != *want) return false;
+  }
+  return *channel_name == 0;
+}
+
+static inline bool sosHeardAlarm(const char* channel_name, const char* text) {
+  return sosIsChannel(channel_name) && strstr(text, "!SOS") != NULL;
+}
+
+static inline bool sosHeardAllClear(const char* channel_name, const char* text) {
+  return sosIsChannel(channel_name) && strstr(text, "!SOS") == NULL && strstr(text, "!ALLCLEAR") != NULL;
+}
+
+// Sounding now, again every SOS_HEARD_REPEAT_MILLIS, until stopped.
+class SosHeard {
+  uint32_t _next = 0;
+  bool _on = false;
+public:
+  void start(uint32_t now) { _on = true; _next = now; }
+  void stop() { _on = false; }
+  bool active() const { return _on; }
+  // True when it should sound now; then not again for the repeat time.
+  bool due(uint32_t now) {
+    if (!_on || (int32_t)(now - _next) < 0) return false;   // right across the millis() wrap
+    _next = now + SOS_HEARD_REPEAT_MILLIS;
+    return true;
+  }
+};

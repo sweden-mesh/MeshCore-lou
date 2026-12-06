@@ -118,6 +118,12 @@ hashtag channel `#sos` like any other and should notify on a text that contains 
 only there. An app must put the command behind a deliberate act (a hold, a confirmation): the
 radio sends at once.
 
+A radio with a buzzer, a vibration motor or a screen sounds an alarm it hears on `#sos` itself
+(lou-22): at once, again every 15 s, until a button is pressed; the first press only acknowledges.
+Quiet hours and a connected app do not silence it; the owner's buzzer switch does (the screen and
+the vibration remain). An all-clear heard on `#sos` ends it. The channel must be in the radio's
+channel list, as for any channel it hears.
+
 ## Position privacy
 
 MeshCore's own two settings stay as they are and are set with the stock frames: whether adverts
