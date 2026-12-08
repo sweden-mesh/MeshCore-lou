@@ -534,6 +534,23 @@ bool Fork::onPeerPath(mesh::Packet* packet, int peer_idx, const uint8_t* path, u
   return true;
 }
 
+void Fork::saveTransmitBudgets() {
+#ifdef WITH_MQTT_BRIDGE
+  _mqtt_control.saveTransmitBudgets(&_relay.budget, &_guests);
+#else
+  _mqtt_control.saveTransmitBudgets(NULL, NULL);
+#endif
+}
+
+void Fork::loadTransmitBudgets() {
+#ifdef WITH_MQTT_BRIDGE
+  const bool kept = _mqtt_control.loadTransmitBudgets(&_relay.budget, &_guests);
+#else
+  const bool kept = _mqtt_control.loadTransmitBudgets(NULL, NULL);
+#endif
+  if (kept) MESH_DEBUG_PRINTLN("mcc: transmit budgets kept across the restart");
+}
+
 void Fork::ControlLink::runCommand(uint32_t sender_timestamp, char* command, char* reply) {
   // A clock step the plane admitted sets the clock either way; the console's `time` would only
   // go forward (MqttControlLogic.h, mqttCtrlMeshClockStep).
@@ -545,6 +562,8 @@ void Fork::ControlLink::runCommand(uint32_t sender_timestamp, char* command, cha
     sprintf(reply, "OK - clock %s %u s", back ? "back" : "forward", (unsigned)(back ? was - epoch : epoch - was));
     return;
   }
+  // A restart the plane admits must not reset what the plane may transmit (L22-X35).
+  if (transmitBudgetRestartCommand(command)) fork.saveTransmitBudgets();
   fork._mesh.handleCommand(sender_timestamp, command, reply);
 }
 

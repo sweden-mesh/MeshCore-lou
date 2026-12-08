@@ -199,6 +199,9 @@ class Fork {
 
   bool handleMqttCommand(uint32_t sender_timestamp, bool mesh_admin, char* command, char* reply);
   void describeMqttControl(char* reply);
+  // The transmit budgets across a plane-caused restart (L22-X35), the relay's with them.
+  void saveTransmitBudgets();
+  void loadTransmitBudgets();
   void refreshMcc3Keys();
   void refreshRekeyKeys();
   bool onMeshCommand(mesh::Packet* packet, const uint8_t* secret, const mesh::Identity& sender,

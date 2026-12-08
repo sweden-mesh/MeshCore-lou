@@ -70,6 +70,33 @@ void MqttControl::begin(FILESYSTEM* fs) {
   save();
 }
 
+void MqttControl::saveTransmitBudgets(const MqttCtrlRelayBudget* relay, const Mcc3Guests* guests) {
+  static uint8_t buf[TRANSMIT_BUDGET_MAX];   // static: off the stack of a nRF52 loop
+  const size_t len = transmitBudgetEncode(_commands, _transmits, _mesh_answers, relay, guests,
+                                          buf, sizeof(buf));
+  if (len == 0) return;
+  File file = openWrite(_fs, TRANSMIT_BUDGET_FILE);
+  if (file) {
+    file.write(buf, len);
+    file.close();
+  }
+}
+
+bool MqttControl::loadTransmitBudgets(MqttCtrlRelayBudget* relay, Mcc3Guests* guests) {
+  if (_fs == NULL || !_fs->exists(TRANSMIT_BUDGET_FILE)) return false;
+  static uint8_t buf[TRANSMIT_BUDGET_MAX];
+  size_t len = 0;
+  File file = openRead(_fs, TRANSMIT_BUDGET_FILE);
+  if (file) {
+    len = file.read(buf, sizeof(buf));
+    file.close();
+  }
+  // Once: a later start that no command caused (a power cut) begins afresh, as before.
+  _fs->remove(TRANSMIT_BUDGET_FILE);
+  return len > 0 && transmitBudgetDecode(buf, len, &_commands, &_transmits, &_mesh_answers,
+                                         relay, guests);
+}
+
 void MqttControl::load() {
   if (!_fs->exists(MQTTCTRL_CONFIG_FILE)) return;
 

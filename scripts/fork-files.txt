@@ -36,6 +36,7 @@ src/helpers/MeshAliveLogic.h
 src/helpers/MeshReportLogic.h
 src/helpers/MqttControlLogic.h
 src/helpers/MqttControlV3.h
+src/helpers/TransmitBudgetState.h
 src/helpers/SensorReadout.h
 src/helpers/UpkeepLogic.h
 src/helpers/MeshClockLogic.h
@@ -71,6 +72,7 @@ test/test_mqtt_v3/mcc3_vectors.h
 test/test_mqtt_v3/test_mesh_alive.cpp
 test/test_mqtt_v3/test_mesh_report.cpp
 test/test_mqtt_v3/malive_vectors.h
+test/test_mqtt_v3/test_budget_state.cpp
 test/test_ota_auto/test_ota_auto.cpp
 test/test_ota_verify/test_ota_verify.cpp
 .github/workflows/fork-files.yml
