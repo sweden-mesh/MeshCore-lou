@@ -422,6 +422,12 @@ plane on → command key set → the envelope's size, kind and flags
   through together — three floods in two seconds. A refused command spends nothing, and a
   clock stepping backwards costs at most an hour of refusals, never an extra allowance.
   A signing key that leaks must not become a mesh-flood weapon; the airtime is not ours.
+  **A restart the plane causes keeps them (lou-22).** `reboot`, `clkreboot` and `ota update`
+  are admitted, so before lou-22 one of them gave every limit back: the commands and
+  transmits, the answers' airtime over the mesh, the relay's flood gaps, airtime and 100 floods a
+  day, the guests' share, and auto-reply's replies. From lou-22 the node writes them to
+  `/txbudget` just before such a command runs and reads them once at the next start; a power cut
+  still starts afresh. A clock that comes up behind costs allowance, never adds it.
 
 ## What may be sent
 
