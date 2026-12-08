@@ -7,6 +7,7 @@
 #include <helpers/IdentityStore.h>
 #include <helpers/MqttControlLogic.h>
 #include <helpers/MqttControlV3.h>
+#include <helpers/TransmitBudgetState.h>
 #include <helpers/TxtDataHelpers.h>
 #ifdef WITH_MQTT_BRIDGE
   #include <helpers/MQTTPresets.h>
@@ -110,6 +111,11 @@ public:
   MqttControl();
 
   void begin(FILESYSTEM* fs);
+  // The transmit budgets across a restart the plane causes (TransmitBudgetState.h, L22-X35):
+  // written just before `reboot`, `clkreboot` or `ota update` runs, read once at the next
+  // start and then removed. `relay` and `guests` are NULL in a build without the relay.
+  void saveTransmitBudgets(const MqttCtrlRelayBudget* relay, const Mcc3Guests* guests);
+  bool loadTransmitBudgets(MqttCtrlRelayBudget* relay, Mcc3Guests* guests);
   bool isEnabled() const { return _enabled; }
   uint32_t counter() const { return _counter; }
   uint8_t slot() const { return _slot; }

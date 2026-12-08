@@ -16,6 +16,7 @@ void Fork::begin(FILESYSTEM* fs) {
 #endif
 #ifdef WITH_MQTT_COMMAND
   _mqtt_control.begin(fs);
+  loadTransmitBudgets();
 #endif
 #ifdef FORK_LADDER
   loadObservers();
