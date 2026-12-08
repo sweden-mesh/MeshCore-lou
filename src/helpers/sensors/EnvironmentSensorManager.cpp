@@ -683,6 +683,10 @@ const char* EnvironmentSensorManager::getSettingValue(int i) const {
 
 bool EnvironmentSensorManager::setSettingValue(const char* name, const char* value) {
   #if ENV_INCLUDE_GPS
+  #ifdef LOU_COMPANION
+  // A setting while the GPS is still being looked for is kept for when it is found.
+  if (strcmp(name, "gps") == 0 && gpsLateWant(&gps_late, strcmp(value, "0") != 0)) return true;
+  #endif
   if (gps_detected && strcmp(name, "gps") == 0) {
     if (strcmp(value, "0") == 0) {
       stop_gps();
@@ -706,9 +710,34 @@ void EnvironmentSensorManager::initBasicGPS() {
     MESH_DEBUG_PRINTLN("No GPS wake/reset pin found for this board. Continuing on...");
   #endif
 
+#if defined(LOU_COMPANION) && !defined(ENV_SKIP_GPS_DETECT)
+  // lou-22 (L22-X33): stock waits up to 5 s here for a GPS to speak, and the app with it.
+  // Switched on now; the 5 s of listening happen in the loop (stepLateGps).
+  _location->setGpsOn(true);
+  gpsLateStart(&gps_late, millis());
+#else
   gps_detected = _location->autoDetect();
   MESH_DEBUG_PRINTLN("%s", gps_detected ? "GPS detected" : "No GPS detected");
+#endif
 }
+
+#ifdef LOU_COMPANION
+void EnvironmentSensorManager::stepLateGps() {
+  if (!gps_late.pending) return;
+  const GpsLateStep step = gpsLateStep(&gps_late, millis(), _location->detect(0));
+  if (step == GPS_LATE_WAITING) return;
+  const bool found = step == GPS_LATE_FOUND;
+  // detect() with a timeout also learns the GPS's baud rate, as stock's detect(5000) did.
+  if (found) _location->detect(1);
+  bool keeps = _location->keepEnabledAfterDetection();
+#ifdef PERSISTANT_GPS
+  keeps = true;
+#endif
+  gps_detected = found;
+  if (!gpsLateStaysOn(found, keeps, gps_late.wanted)) _location->setGpsOn(false);
+  MESH_DEBUG_PRINTLN("%s", found ? "GPS detected" : "No GPS detected");
+}
+#endif
 
 void EnvironmentSensorManager::start_gps() {
   _location->setGpsOn(true);
@@ -732,6 +761,9 @@ void EnvironmentSensorManager::loop() {
 
   #if ENV_INCLUDE_GPS
   static unsigned long next_gps_update = 0;
+  #ifdef LOU_COMPANION
+  stepLateGps();
+  #endif
   _location->loop();
   if ((long)(millis() - next_gps_update) > 0) {
 

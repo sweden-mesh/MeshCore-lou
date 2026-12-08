@@ -3,6 +3,9 @@
 #include <Mesh.h>
 #include <helpers/SensorManager.h>
 #include <helpers/sensors/LocationProvider.h>
+#ifdef LOU_COMPANION
+#include <helpers/GpsLateDetect.h>
+#endif
 
 class EnvironmentSensorManager : public SensorManager {
 protected:
@@ -20,6 +23,10 @@ protected:
   uint8_t      next_available_channel = TELEM_CHANNEL_SELF + 1;
 
   bool     gps_detected = false;
+#ifdef LOU_COMPANION
+  GpsLateDetect gps_late;   // lou-22: the GPS looked for in the loop, not in setup (L22-X33)
+  void stepLateGps();
+#endif
   uint32_t gps_update_interval_sec = 1;
 
   #if ENV_INCLUDE_GPS
