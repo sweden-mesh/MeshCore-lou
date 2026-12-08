@@ -97,3 +97,22 @@ never both. The second copy of the settings is therefore as old as the last star
 thrown away for a doubt: a first copy whose public half does not fit its private half is still
 used, unless the second copy's halves do fit. A key the owner imports is written to both copies.
 The rule is `src/helpers/TwoCopies.h`.
+
+## Flashing a companion over a repeater, and back
+
+A repeater and a companion on MeshCore 1.19 keep their settings in the same file,
+`/prefs.json`, each with its own keys in it. A companion that starts on a former repeater keeps
+the key, the name, the radio settings and the command counter, but when it next saves, it writes
+only the keys it knows, so the repeater's own are gone from the file. Flashed back to a
+repeater, the node reads its defaults for them. Seen on SE-JKP-LOUTEST2 on 2026-12-05 (L22-X29):
+
+| Repeater setting | Before | After a companion and back |
+|---|---|---|
+| `advert.interval` | 0 | 2 |
+| `flood.advert.interval` | 0 | 47 |
+| `flood.max` | 63 | 64 |
+
+Stock 1.19 does the same; it is not a lou fault. A role change is rare, so lou leaves it as it
+is: before flashing a companion over a repeater, note the repeater's `get` values for those
+three (and any other repeater setting you changed from its default), and set them again after
+flashing it back.
