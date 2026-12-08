@@ -123,6 +123,13 @@ class AutoReply {
                   const char* id, size_t id_len, uint8_t* dest);
 
 public:
+  // The reply budgets a plane-caused restart must not reset (L22-X36): each lane's and the
+  // private path's, TRANSMIT_BUDGET_REPLIES of them, into `out`; returns the count.
+  uint8_t replyBudgets(SlidingBudget** out) {
+    for (int i = 0; i < 3; i++) out[i] = &_lanes[i].budgets.limiter;
+    out[3] = &_private_limiter;
+    return 4;
+  }
   AutoReply();
 
   void begin(FILESYSTEM* fs, RegionMap* regions);
