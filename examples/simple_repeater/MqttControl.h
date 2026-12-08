@@ -114,8 +114,11 @@ public:
   // The transmit budgets across a restart the plane causes (TransmitBudgetState.h, L22-X35):
   // written just before `reboot`, `clkreboot` or `ota update` runs, read once at the next
   // start and then removed. `relay` and `guests` are NULL in a build without the relay.
-  void saveTransmitBudgets(const MqttCtrlRelayBudget* relay, const Mcc3Guests* guests);
-  bool loadTransmitBudgets(MqttCtrlRelayBudget* relay, Mcc3Guests* guests);
+  // Auto-reply's budgets go with them (L22-X36); `reply_count` 0 in a build without it.
+  void saveTransmitBudgets(const MqttCtrlRelayBudget* relay, const Mcc3Guests* guests,
+                           SlidingBudget* const* replies, uint8_t reply_count);
+  bool loadTransmitBudgets(MqttCtrlRelayBudget* relay, Mcc3Guests* guests,
+                           SlidingBudget* const* replies, uint8_t reply_count);
   bool isEnabled() const { return _enabled; }
   uint32_t counter() const { return _counter; }
   uint8_t slot() const { return _slot; }

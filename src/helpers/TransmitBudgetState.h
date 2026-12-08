@@ -27,8 +27,9 @@
 #include "MqttControlV3.h"
 
 #define TRANSMIT_BUDGET_FILE     "/txbudget"
-#define TRANSMIT_BUDGET_VERSION  1
+#define TRANSMIT_BUDGET_VERSION  2   // 2: auto-reply's reply budgets (L22-X36)
 #define TRANSMIT_BUDGET_MAX      1024
+#define TRANSMIT_BUDGET_REPLIES  4      // auto-reply's lanes (3) and its private path
 
 // The commands that restart the node and that the plane admits. Matched as the console
 // matches them (CommonCLI: a prefix for `reboot` and `clkreboot`), so nothing that restarts
@@ -103,10 +104,13 @@ static inline void transmitBudgetGetCount(TransmitBudgetReader* r, Mcc3GuestCoun
 }
 
 // The budgets as bytes; 0 when `cap` is too small. `relay` and `guests` may be NULL (a build
-// without the relay), and are then written as absent.
+// without the relay), and are then written as absent. `replies` are auto-reply's budgets
+// (L22-X36: each lane's and the private path's; `reply_count` 0 in a build without it): a key
+// holder who alternates `reboot` with tests would otherwise get a fresh ten replies each time.
 static inline size_t transmitBudgetEncode(const MqttCtrlBudget& commands, const MqttCtrlBudget& triggers,
                                           const MqttCtrlAirBudget& mesh_answers,
                                           const MqttCtrlRelayBudget* relay, const Mcc3Guests* guests,
+                                          SlidingBudget* const* replies, uint8_t reply_count,
                                           uint8_t* out, size_t cap) {
   TransmitBudgetWriter w = { out, cap, 0, true };
   w.u8(TRANSMIT_BUDGET_VERSION);
@@ -132,6 +136,8 @@ static inline size_t transmitBudgetEncode(const MqttCtrlBudget& commands, const 
     w.u8(guests->target_next);
     w.u8(guests->floods);
   }
+  w.u8(reply_count);
+  for (uint8_t i = 0; i < reply_count; i++) transmitBudgetPut(&w, *replies[i]);
   return w.ok ? w.n : 0;
 }
 
@@ -140,7 +146,8 @@ static inline size_t transmitBudgetEncode(const MqttCtrlBudget& commands, const 
 // build or the reverse, a short or long file) nothing is changed and false comes back.
 static inline bool transmitBudgetDecode(const uint8_t* in, size_t len, MqttCtrlBudget* commands,
                                         MqttCtrlBudget* triggers, MqttCtrlAirBudget* mesh_answers,
-                                        MqttCtrlRelayBudget* relay, Mcc3Guests* guests) {
+                                        MqttCtrlRelayBudget* relay, Mcc3Guests* guests,
+                                        SlidingBudget* const* replies, uint8_t reply_count) {
   TransmitBudgetReader r = { in, len, 0, true };
   if (r.u8() != TRANSMIT_BUDGET_VERSION || !r.ok) return false;
   MqttCtrlBudget c = *commands, t = *triggers;
@@ -172,11 +179,23 @@ static inline bool transmitBudgetDecode(const uint8_t* in, size_t len, MqttCtrlB
     g.floods = r.u8();
     if (g.key_next >= MCC3_GUEST_RING || g.target_next >= MCC3_GUEST_RING) return false;
   }
+  if (!r.ok || r.u8() != reply_count || reply_count > TRANSMIT_BUDGET_REPLIES) return false;
+  uint8_t reply_used[TRANSMIT_BUDGET_REPLIES];
+  uint32_t reply_stamps[TRANSMIT_BUDGET_REPLIES][SLIDING_BUDGET_SLOTS];
+  for (uint8_t i = 0; i < reply_count; i++) {
+    reply_used[i] = r.u8();
+    if (reply_used[i] > replies[i]->maximum) return false;
+    for (uint8_t k = 0; k < reply_used[i]; k++) reply_stamps[i][k] = r.u32();
+  }
   if (!r.ok || r.n != len) return false;
   *commands = c;
   *triggers = t;
   *mesh_answers = m;
   if (relay) *relay = rb;
   if (guests) *guests = g;
+  for (uint8_t i = 0; i < reply_count; i++) {
+    replies[i]->used = reply_used[i];
+    for (uint8_t k = 0; k < reply_used[i]; k++) replies[i]->stamps[k] = reply_stamps[i][k];
+  }
   return true;
 }

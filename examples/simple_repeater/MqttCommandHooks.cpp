@@ -534,19 +534,33 @@ bool Fork::onPeerPath(mesh::Packet* packet, int peer_idx, const uint8_t* path, u
   return true;
 }
 
-void Fork::saveTransmitBudgets() {
-#ifdef WITH_MQTT_BRIDGE
-  _mqtt_control.saveTransmitBudgets(&_relay.budget, &_guests);
+// Auto-reply's budgets, when the image has it (L22-X36).
+uint8_t Fork::replyBudgets(SlidingBudget** out) {
+#ifdef WITH_AUTO_REPLY
+  return _auto_reply.replyBudgets(out);
 #else
-  _mqtt_control.saveTransmitBudgets(NULL, NULL);
+  (void)out;
+  return 0;
+#endif
+}
+
+void Fork::saveTransmitBudgets() {
+  SlidingBudget* replies[TRANSMIT_BUDGET_REPLIES];
+  const uint8_t n = replyBudgets(replies);
+#ifdef WITH_MQTT_BRIDGE
+  _mqtt_control.saveTransmitBudgets(&_relay.budget, &_guests, replies, n);
+#else
+  _mqtt_control.saveTransmitBudgets(NULL, NULL, replies, n);
 #endif
 }
 
 void Fork::loadTransmitBudgets() {
+  SlidingBudget* replies[TRANSMIT_BUDGET_REPLIES];
+  const uint8_t n = replyBudgets(replies);
 #ifdef WITH_MQTT_BRIDGE
-  const bool kept = _mqtt_control.loadTransmitBudgets(&_relay.budget, &_guests);
+  const bool kept = _mqtt_control.loadTransmitBudgets(&_relay.budget, &_guests, replies, n);
 #else
-  const bool kept = _mqtt_control.loadTransmitBudgets(NULL, NULL);
+  const bool kept = _mqtt_control.loadTransmitBudgets(NULL, NULL, replies, n);
 #endif
   if (kept) MESH_DEBUG_PRINTLN("mcc: transmit budgets kept across the restart");
 }

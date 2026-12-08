@@ -70,10 +70,11 @@ void MqttControl::begin(FILESYSTEM* fs) {
   save();
 }
 
-void MqttControl::saveTransmitBudgets(const MqttCtrlRelayBudget* relay, const Mcc3Guests* guests) {
+void MqttControl::saveTransmitBudgets(const MqttCtrlRelayBudget* relay, const Mcc3Guests* guests,
+                                      SlidingBudget* const* replies, uint8_t reply_count) {
   static uint8_t buf[TRANSMIT_BUDGET_MAX];   // static: off the stack of a nRF52 loop
   const size_t len = transmitBudgetEncode(_commands, _transmits, _mesh_answers, relay, guests,
-                                          buf, sizeof(buf));
+                                          replies, reply_count, buf, sizeof(buf));
   if (len == 0) return;
   File file = openWrite(_fs, TRANSMIT_BUDGET_FILE);
   if (file) {
@@ -82,7 +83,8 @@ void MqttControl::saveTransmitBudgets(const MqttCtrlRelayBudget* relay, const Mc
   }
 }
 
-bool MqttControl::loadTransmitBudgets(MqttCtrlRelayBudget* relay, Mcc3Guests* guests) {
+bool MqttControl::loadTransmitBudgets(MqttCtrlRelayBudget* relay, Mcc3Guests* guests,
+                                      SlidingBudget* const* replies, uint8_t reply_count) {
   if (_fs == NULL || !_fs->exists(TRANSMIT_BUDGET_FILE)) return false;
   static uint8_t buf[TRANSMIT_BUDGET_MAX];
   size_t len = 0;
@@ -94,7 +96,7 @@ bool MqttControl::loadTransmitBudgets(MqttCtrlRelayBudget* relay, Mcc3Guests* gu
   // Once: a later start that no command caused (a power cut) begins afresh, as before.
   _fs->remove(TRANSMIT_BUDGET_FILE);
   return len > 0 && transmitBudgetDecode(buf, len, &_commands, &_transmits, &_mesh_answers,
-                                         relay, guests);
+                                         relay, guests, replies, reply_count);
 }
 
 void MqttControl::load() {

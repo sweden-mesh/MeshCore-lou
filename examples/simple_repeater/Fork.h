@@ -202,6 +202,7 @@ class Fork {
   // The transmit budgets across a plane-caused restart (L22-X35), the relay's with them.
   void saveTransmitBudgets();
   void loadTransmitBudgets();
+  uint8_t replyBudgets(SlidingBudget** out);
   void refreshMcc3Keys();
   void refreshRekeyKeys();
   bool onMeshCommand(mesh::Packet* packet, const uint8_t* secret, const mesh::Identity& sender,
