@@ -84,6 +84,7 @@ scripts/malive-vectors.py
 scripts/boards-core.txt
 scripts/build-matrix.sh
 scripts/check-build-matrix.sh
+scripts/check-release-candidate.sh
 test/data/build-matrix-core.txt
 test/data/build-matrix-companion.txt
 test/data/build-matrix-observer.txt
