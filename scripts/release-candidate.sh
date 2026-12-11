@@ -89,7 +89,9 @@ done
 "$PY" "$ROOT/scripts/manifest.py" verify-index "$OUT/firmware-index.json" "$PUB" >/dev/null \
   || fail "firmware-index.json did not verify after signing"
 rows=$("$PY" -c 'import json,sys; print(" ".join(sorted(r["file"] for r in json.load(open(sys.argv[1]))["images"])))' "$OUT/firmware-index.json")
-files=$(cd "$OUT" && ls | grep -E '\.(bin|uf2|zip|hex)$' | LC_ALL=C sort | tr '\n' ' ' | sed 's/ $//')
+# Companion images (lou-22, `<env>-<version>-<hash>`, no MCU or features) are flashed by USB and
+# never fetched by a node: they are release files, not rows of the index the nodes and the page read.
+files=$(cd "$OUT" && ls | grep -E '\.(bin|uf2|zip|hex)$' | grep -v '_companion_radio_' | LC_ALL=C sort | tr '\n' ' ' | sed 's/ $//')
 [ "$rows" = "$files" ] || fail "firmware-index.json does not list exactly the release's images"
 
 cd "$OUT"
