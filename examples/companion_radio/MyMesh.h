@@ -78,6 +78,7 @@
 #include <helpers/BlockList.h>
 #include <helpers/PositionRounding.h>
 #include <helpers/SosMessage.h>
+#include <helpers/BootQuick.h>
 #include <helpers/QuietNotify.h>
 #include <helpers/MessageResend.h>
 #include <helpers/RtcBackup.h>

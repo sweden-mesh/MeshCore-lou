@@ -53,3 +53,25 @@ TEST(GpsLateDetect, with_no_setting_the_gps_is_left_as_stock_leaves_it) {
   EXPECT_FALSE(gpsLateStaysOn(true, false, -1));
   EXPECT_FALSE(gpsLateStaysOn(false, true, 1));    // no GPS: nothing to keep on
 }
+
+// Quick start-up (helpers/BootQuick.h, operator 2026-12-11).
+#include "helpers/BootQuick.h"
+
+TEST(BootQuick, OnOrOffAndNothingElse) {
+  EXPECT_EQ(1, bootQuickParse("on"));
+  EXPECT_EQ(0, bootQuickParse("off"));
+  EXPECT_EQ(-1, bootQuickParse("On"));
+  EXPECT_EQ(-1, bootQuickParse("1"));
+  EXPECT_EQ(-1, bootQuickParse("offf"));
+  EXPECT_EQ(-1, bootQuickParse("onx"));
+  EXPECT_EQ(-1, bootQuickParse("o"));
+  EXPECT_EQ(-1, bootQuickParse(""));
+  EXPECT_EQ(-1, bootQuickParse(nullptr));
+}
+
+TEST(BootQuick, OnByDefaultAndForAnySavedValueButZero) {
+  EXPECT_TRUE(bootQuickOn(BOOT_QUICK_DEFAULT));
+  EXPECT_TRUE(bootQuickOn(1));
+  EXPECT_TRUE(bootQuickOn(255));
+  EXPECT_FALSE(bootQuickOn(0));
+}

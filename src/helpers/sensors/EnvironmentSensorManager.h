@@ -25,6 +25,7 @@ protected:
   bool     gps_detected = false;
 #ifdef LOU_COMPANION
   GpsLateDetect gps_late;   // lou-22: the GPS looked for in the loop, not in setup (L22-X33)
+  bool quick_start = true;  // `boot.quick` (helpers/BootQuick.h): off, the GPS is looked for in setup, as stock
   void stepLateGps();
 #endif
   uint32_t gps_update_interval_sec = 1;
@@ -37,6 +38,9 @@ protected:
   #endif
 
 public:
+#ifdef LOU_COMPANION
+  void setQuickStart(bool on) override { quick_start = on; }
+#endif
   #if ENV_INCLUDE_GPS
   EnvironmentSensorManager(LocationProvider &location): _location(&location){};
   LocationProvider* getLocationProvider() { return _location; }

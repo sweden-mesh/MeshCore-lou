@@ -712,13 +712,16 @@ void EnvironmentSensorManager::initBasicGPS() {
 
 #if defined(LOU_COMPANION) && !defined(ENV_SKIP_GPS_DETECT)
   // lou-22 (L22-X33): stock waits up to 5 s here for a GPS to speak, and the app with it.
-  // Switched on now; the 5 s of listening happen in the loop (stepLateGps).
-  _location->setGpsOn(true);
-  gpsLateStart(&gps_late, millis());
-#else
+  // With `boot.quick` on (the default) it is switched on now and the 5 s of listening happen in
+  // the loop (stepLateGps); off, the wait stays here, as stock.
+  if (quick_start) {
+    _location->setGpsOn(true);
+    gpsLateStart(&gps_late, millis());
+    return;
+  }
+#endif
   gps_detected = _location->autoDetect();
   MESH_DEBUG_PRINTLN("%s", gps_detected ? "GPS detected" : "No GPS detected");
-#endif
 }
 
 #ifdef LOU_COMPANION

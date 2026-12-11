@@ -340,6 +340,9 @@ void setup() {
 #endif
 
   the_mesh.startInterface(interface_manager);
+#ifdef LOU_COMPANION
+  sensors.setQuickStart(bootQuickOn(the_mesh.getNodePrefs()->lou_boot_quick));   // helpers/BootQuick.h
+#endif
   sensors.begin();
 
 #if ENV_INCLUDE_GPS == 1

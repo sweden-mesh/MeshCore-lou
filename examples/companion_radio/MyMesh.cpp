@@ -2347,7 +2347,7 @@ bool MyMesh::handleCommand(const char* command, uint32_t sender_timestamp, char*
     status.region_state = _prefs.default_scope_auto;
     status.region_named = _prefs.default_scope_name[0] != 0;
     status.lowbatt_mv = _prefs.lou_lowbatt;
-    status.has = "power,lowbatt,region,block,privacy,sos,quiet,resend,waitsave"
+    status.has = "power,lowbatt,region,block,privacy,sos,quiet,resend,waitsave,bootquick"
   #ifdef ENABLE_USB_INTERFACE
       ",usb"
   #endif
@@ -2464,6 +2464,23 @@ bool MyMesh::handleCommand(const char* command, uint32_t sender_timestamp, char*
       _prefs.lou_resend = (uint8_t)(value[0] - '0');
       savePrefs();
       sprintf(reply, "> %u", (unsigned)_prefs.lou_resend);
+    }
+    return true;
+  }
+
+  // lou: quick start-up (helpers/BootQuick.h). `get boot.quick`, `set boot.quick on|off`; from the next start.
+  if (strcmp(command, "get boot.quick") == 0) {
+    strcpy(reply, bootQuickOn(_prefs.lou_boot_quick) ? "> on" : "> off");
+    return true;
+  }
+  if (memcmp(command, "set boot.quick ", 15) == 0) {
+    int on = bootQuickParse(&command[15]);
+    if (on < 0) {
+      strcpy(reply, "Error, use on or off");
+    } else {
+      _prefs.lou_boot_quick = (uint8_t)on;
+      savePrefs();
+      strcpy(reply, on ? "> on, from the next start" : "> off, from the next start");
     }
     return true;
   }

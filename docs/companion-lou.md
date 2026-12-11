@@ -34,6 +34,7 @@ Any other companion answers `Unknown command`. (The firmware's version is the st
 | `sos` | `sos`, `sos <lat>,<lon>`, `sos clear` | below |
 | `resend` | `get resend`, `set resend 0..5` | below |
 | `waitsave` | `get waiting.save`, `set waiting.save off\|1..60` | below |
+| `bootquick` | `get boot.quick`, `set boot.quick on\|off` | below |
 | `quiet` | `get quiet`, `set quiet.app on\|off`, `set quiet.hours off\|HH:MM-HH:MM` | below |
 | `privacy` | `get pos.round`, `set pos.round off\|100\|500\|1000` | below |
 | `block` | `block`, `block key <hex>`, `block name <name>`, `block del <n>`, `block clear` | below |
@@ -118,6 +119,11 @@ hashtag channel `#sos` like any other and should notify on a text that contains 
 only there. An app must put the command behind a deliberate act (a hold, a confirmation): the
 radio sends at once.
 
+An alarm that went out as `no GPS` on a radio that has a GPS switches the GPS on and, if a fix comes
+within 10 minutes, sends once more with the position (lou-22, as FieldMesh does): one more
+transmission at most. An all-clear or an alarm with a position ends that wait, and a GPS the alarm
+switched on goes off again.
+
 A radio with a buzzer, a vibration motor or a screen sounds an alarm it hears on `#sos` itself
 (lou-22): at once, again every 15 s, until a button is pressed; the first press only acknowledges.
 Quiet hours and a connected app do not silence it; the owner's buzzer switch does (the screen and
@@ -173,5 +179,13 @@ waiting.save <minutes>` (1 to 60; `off`, the default) also writes them at most o
 minutes when the list changed, so such a loss is limited to what came in during the last wait;
 after a start the saved file is kept as the fallback until the next write, so the app may see a
 message it already took once more. `get waiting.save` shows the setting and how many wait.
+
+## Quick start-up
+
+`set boot.quick on|off` (on by default; saved; from the next start) gathers what makes the radio
+answer its app sooner after a start. Today that is one thing: the GPS is looked for in the loop
+instead of during setup, so a radio with no GPS fitted answers at once rather than after stock's
+5 s wait, and one with a GPS finds it as soon as it speaks. Off, the radio starts as stock 1.19.
+`get boot.quick` shows it.
 
 Every answer is at most 160 characters. An error starts with `Error`.
