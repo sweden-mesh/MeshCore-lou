@@ -169,6 +169,10 @@ private:
   BlockList _blocked;                 // senders whose chat messages are thrown away
   SosLimiter _sos_limit, _sos_clear_limit;   // one alarm, one all-clear a minute
   bool sendOnSosChannel(const char* text);
+  SosFixWait _sos_fix;                // an alarm without a position, waiting for a fix (L22-C10c)
+  void sosFixLoop();
+  void sosFixEnd();
+  int sosBattery();
   ResendList _resends;                // private messages the radio tries again by itself
   void checkResends();
   void tellResend(uint8_t kind, uint32_t first_code, uint8_t attempt, uint32_t wait);

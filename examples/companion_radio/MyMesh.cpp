@@ -2372,7 +2372,7 @@ bool MyMesh::handleCommand(const char* command, uint32_t sender_timestamp, char*
     bool clear = strcmp(rest, "clear") == 0;
     SosLimiter& limiter = clear ? _sos_clear_limit : _sos_limit;
     uint32_t now = millis();
-    int pct = sosBatteryPercent(board.getBattMilliVolts(), BATT_MIN_MILLIVOLTS, BATT_MAX_MILLIVOLTS);
+    int pct = sosBattery();
     char text[SOS_TEXT_MAX];
     if (clear) {
       sosAllClearText(pct, text, sizeof(text));
@@ -2406,6 +2406,14 @@ bool MyMesh::handleCommand(const char* command, uint32_t sender_timestamp, char*
     } else {
       limiter.sent(now);
       sprintf(reply, "> sent: %s", text);
+      // An alarm without a position waits up to 10 minutes for a fix and then sends once more,
+      // with it (L22-C10c); an all-clear or an alarm with a position ends that wait.
+      if (_sos_fix.waiting()) sosFixEnd();
+      if (!clear && strstr(text, "no GPS") != NULL && sensors.getLocationProvider() != NULL) {
+        bool was_off = !_prefs.gps_enabled;
+        if (was_off) sensors.setSettingValue("gps", "1");   // for this wait only, not saved
+        _sos_fix.start(now, was_off);
+      }
     }
     return true;
   }
@@ -3126,6 +3134,36 @@ void MyMesh::loop() {
   }
 
   autoScopeLoop();
+  if (_sos_fix.waiting()) sosFixLoop();   // lou: L22-C10c
+}
+
+// lou: the second alarm, once a fix has come (helpers/SosMessage.h, L22-C10c).
+void MyMesh::sosFixLoop() {
+  LocationProvider* gps = sensors.getLocationProvider();
+  bool fix = gps != NULL && gps->isValid() && sosPositionOk(sensors.node_lat, sensors.node_lon);
+  SosFixStep step = _sos_fix.check(millis(), fix);
+  if (step == SOS_FIX_SEND) {
+    char text[SOS_TEXT_MAX];
+    sosText(true, sensors.node_lat, sensors.node_lon, sosBattery(), text, sizeof(text));
+    sendOnSosChannel(text);
+  }
+  if (step != SOS_FIX_NOTHING) sosFixEnd();
+}
+
+int MyMesh::sosBattery() {
+#ifndef BATT_MIN_MILLIVOLTS
+  #define BATT_MIN_MILLIVOLTS 3000
+#endif
+#ifndef BATT_MAX_MILLIVOLTS
+  #define BATT_MAX_MILLIVOLTS 4200
+#endif
+  return sosBatteryPercent(board.getBattMilliVolts(), BATT_MIN_MILLIVOLTS, BATT_MAX_MILLIVOLTS);
+}
+
+// The wait is over: a GPS the alarm switched on goes off again.
+void MyMesh::sosFixEnd() {
+  _sos_fix.stop();
+  if (_sos_fix.gpsWasOff() && !_prefs.gps_enabled) sensors.setSettingValue("gps", "0");
 }
 
 // To check if there is pending work

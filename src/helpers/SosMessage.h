@@ -81,6 +81,33 @@ public:
   void sent(uint32_t now) { _last = now; _sent = true; }
 };
 
+// A second alarm when a fix arrives (lou-22, L22-C10c). An alarm sent without a position switches
+// the radio's GPS on, when it has one, and sends once more, now with the position, if a fix comes
+// within 10 minutes: FieldMesh's behaviour. At most one more transmission per alarm. An all-clear,
+// or an alarm sent with a position, ends the wait; so do the 10 minutes. A GPS the alarm switched
+// on goes off again when the wait ends.
+
+#define SOS_FIX_WAIT_MILLIS  600000UL
+
+enum SosFixStep { SOS_FIX_NOTHING = 0, SOS_FIX_SEND, SOS_FIX_GIVE_UP };
+
+class SosFixWait {
+  uint32_t _start = 0;
+  bool _on = false, _gps_was_off = false;
+public:
+  void start(uint32_t now, bool gps_was_off) { _start = now; _on = true; _gps_was_off = gps_was_off; }
+  void stop() { _on = false; }
+  bool waiting() const { return _on; }
+  bool gpsWasOff() const { return _gps_was_off; }
+  // What to do now. Either answer but NOTHING ends the wait.
+  SosFixStep check(uint32_t now, bool has_fix) {
+    if (!_on) return SOS_FIX_NOTHING;
+    if (now - _start >= SOS_FIX_WAIT_MILLIS) { _on = false; return SOS_FIX_GIVE_UP; }   // across the wrap too
+    if (has_fix) { _on = false; return SOS_FIX_SEND; }
+    return SOS_FIX_NOTHING;
+  }
+};
+
 // An alarm heard (lou-22, L22-C10b). A radio with a buzzer, a vibration motor or a screen sounds
 // an alarm from someone else at once, quiet hours or not, and keeps sounding it until a button is
 // pressed: today only an app would notify, and a phone may be asleep or out of reach. Only on the

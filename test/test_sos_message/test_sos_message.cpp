@@ -140,3 +140,39 @@ TEST(SosHeard, RepeatsAcrossTheMillisWrap) {
   EXPECT_FALSE(a.due(0xFFFFFFFFUL));
   EXPECT_TRUE(a.due(0xFFFFF000UL + SOS_HEARD_REPEAT_MILLIS));
 }
+
+// A second alarm when a fix arrives (L22-C10c).
+TEST(SosFixWait, SendsOnceWhenAFixComesInTime) {
+  SosFixWait w;
+  EXPECT_EQ(SOS_FIX_NOTHING, w.check(1000, true)) << "nothing armed, nothing sent";
+  w.start(1000, true);
+  EXPECT_TRUE(w.waiting());
+  EXPECT_TRUE(w.gpsWasOff());
+  EXPECT_EQ(SOS_FIX_NOTHING, w.check(2000, false));
+  EXPECT_EQ(SOS_FIX_SEND, w.check(1000 + SOS_FIX_WAIT_MILLIS - 1, true));
+  EXPECT_FALSE(w.waiting());
+  EXPECT_EQ(SOS_FIX_NOTHING, w.check(1000 + SOS_FIX_WAIT_MILLIS - 1, true)) << "one more, not two";
+}
+
+TEST(SosFixWait, GivesUpAfterTenMinutesEvenWithAFixThen) {
+  SosFixWait w;
+  w.start(1000, false);
+  EXPECT_FALSE(w.gpsWasOff());
+  EXPECT_EQ(SOS_FIX_GIVE_UP, w.check(1000 + SOS_FIX_WAIT_MILLIS, true));
+  EXPECT_FALSE(w.waiting());
+  EXPECT_EQ(SOS_FIX_NOTHING, w.check(1000 + SOS_FIX_WAIT_MILLIS + 1, true));
+}
+
+TEST(SosFixWait, StoppedByAnAllClear) {
+  SosFixWait w;
+  w.start(1000, true);
+  w.stop();
+  EXPECT_EQ(SOS_FIX_NOTHING, w.check(2000, true));
+}
+
+TEST(SosFixWait, WaitsAcrossTheMillisWrap) {
+  SosFixWait w;
+  w.start(0xFFFFF000UL, true);
+  EXPECT_EQ(SOS_FIX_NOTHING, w.check(0x00001000UL, false));
+  EXPECT_EQ(SOS_FIX_SEND, w.check(0x00002000UL, true));
+}
