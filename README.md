@@ -21,7 +21,7 @@ you switch it on. The [firmware page](https://sweden-mesh.github.io/firmware/) p
 |---|---|---|---|
 | **Observer** (`asarrc`) | the Observer, `fork/observer` | 33 ESP32 | Wi-Fi: reports what it hears to MQTT, takes remote control over MQTT and the mesh, updates itself over Wi-Fi; plus auto-reply and auto-scope |
 | **Without Wi-Fi** (`asarrc`) | stock MeshCore, `fork/core` | 89: ESP32, nRF52, RP2040, STM32 | auto-reply, remote control over the mesh and auto-scope; updated by cable or Bluetooth |
-| **Small boards** (`asar` or `asrc`) | stock MeshCore, `fork/core` | the 4 STM32WLE5 boards (RAK3x72, Tiny Relay, Wio-E5, Wio-E5 mini) | the full image does not fit: auto-scope with either auto-reply or remote control, without upkeep |
+| **Small boards** (`asar` or `asrc`) | stock MeshCore, `fork/core` | the 4 STM32WLE5 boards (RAK3x72, Tiny Relay, Wio-E5, Wio-E5 mini) | the full image does not fit: auto-scope with either auto-reply or remote control, without upkeep (the Wio-E5 mini: `asar` only) |
 
 Before lou-22 the Observer had one full image from lou-21 (`arrc`) and three before that (`ar`,
 `rc`, `arrc`); the boards without Wi-Fi had `ar`, `rc` and `arrc`. An Observer node on any of

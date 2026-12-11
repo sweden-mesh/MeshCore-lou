@@ -131,7 +131,9 @@ QUIET_ENVS="${QUIET_ENVS:-Xiao_S3_WIO_repeater_observer_mqtt}"
 
 # Images that do not fit their board, as <env>-<combination>: never planned and never built.
 # wio-e5-mini (STM32WLE5, 229 376 B of flash): arrc is 5 584 B over since lou-20; ar and rc fit.
-NO_FIT="${NO_FIT-wio-e5-mini_repeater-arrc}"
+# On MeshCore 1.19 (lou-22) its asrc is 3 632 B over even with every optional part left out
+# (measured 2026-12-11 at 057df6c3): the board gets asar only.
+NO_FIT="${NO_FIT-wio-e5-mini_repeater-arrc wio-e5-mini_repeater-asrc}"
 # Images the reporting ladder (lou-21) does not fit, built with NO_FORK_LADDER: they announce by
 # flood every 23 hours. The STM32WLE5 arrc images were 1.8 KB over with it; rc fits.
 NO_LADDER="${NO_LADDER-RAK_3x72_repeater-arrc Tiny_Relay_repeater-arrc wio-e5_repeater-arrc RAK_3x72_repeater-asar RAK_3x72_repeater-asrc Tiny_Relay_repeater-asar Tiny_Relay_repeater-asrc wio-e5_repeater-asar wio-e5_repeater-asrc wio-e5-mini_repeater-asar wio-e5-mini_repeater-asrc}"
