@@ -17,7 +17,7 @@ What each release builds:
 |---|---|---|---|---|
 | Observer (`fork/observer`) | 33 ESP32 repeater boards | `ar`, `rc`, `arrc` | `arrc` | `asarrc` |
 | core MeshCore (`fork/core`) | 89 boards (`scripts/boards-core.txt`) | `ar`, `rc`, `arrc` | `ar`, `rc`, `arrc` | `asarrc` |
-| core MeshCore | the 4 STM32WLE5 boards: RAK3x72, Tiny Relay, Wio-E5, Wio-E5 mini | `ar`, `rc`, `arrc` (not the Wio-E5 mini) | the same | `asar` and `asrc` |
+| core MeshCore | the 4 STM32WLE5 boards: RAK3x72, Tiny Relay, Wio-E5, Wio-E5 mini | `ar`, `rc`, `arrc` (not the Wio-E5 mini) | the same | `asar` and `asrc` (the Wio-E5 mini `asar` only: `asrc` is 3 632 B over on 1.19) |
 
 The STM32WLE5 boards have 229 376 bytes of flash. `asarrc` is 15-23 KB over even with every
 optional part left out; `asar` and `asrc` fit (93.5-98.1 % of flash) when built without the

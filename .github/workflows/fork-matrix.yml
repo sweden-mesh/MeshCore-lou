@@ -109,7 +109,12 @@ jobs:
         if: matrix.base == 'companion'
         run: |
           pio pkg install -e "${{ matrix.env }}"
-          if [ -d "$HOME/.platformio/packages/framework-arduinoespressif32" ]; then echo "is=yes" >> "$GITHUB_OUTPUT"; fi
+          # lou's core is Arduino-ESP32 2.0.17 for esp32s3, esp32c3 and esp32. A chip that needs another
+          # framework (ESP32-C6: 3.x, no tools/sdk/<chip>) is built against its own stock core.
+          F="$HOME/.platformio/packages/framework-arduinoespressif32"
+          if [ -d "$F/tools/sdk/esp32s3" ] || [ -d "$F/tools/sdk/esp32c3" ] || [ -d "$F/tools/sdk/esp32" ]; then
+            [ -d "$F/tools/sdk" ] && echo "is=yes" >> "$GITHUB_OUTPUT"
+          fi
       - uses: actions/cache@v4
         if: steps.esp32.outputs.is == 'yes'
         with:
