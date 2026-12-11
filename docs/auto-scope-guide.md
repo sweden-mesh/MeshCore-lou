@@ -77,9 +77,9 @@ app sets for its sends, and never one you set yourself.
 
 ### Which companion firmware has it
 
-Today only test builds of the companion have it, from sweden-mesh's auto-scope branch. A lou
-companion line, with an image for each companion board, is planned. Every other companion works with lou repeaters exactly as before; it
-just does not learn.
+The lou companion images have it, from lou-22 (one image per companion board, Bluetooth and USB
+together; see [companion.md](companion.md)). Every other companion works with lou repeaters exactly
+as before; it just does not learn.
 
 ### On by default
 
