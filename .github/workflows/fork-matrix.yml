@@ -109,21 +109,25 @@ jobs:
         if: matrix.base == 'companion'
         run: |
           pio pkg install -e "${{ matrix.env }}"
-          # lou's core is Arduino-ESP32 2.0.17 for esp32s3, esp32c3 and esp32. A chip that needs another
-          # framework (ESP32-C6: 3.x, no tools/sdk/<chip>) is built against its own stock core.
+          # lou's core is Arduino-ESP32 2.0.17 for esp32s3, esp32c3 and esp32; the ESP32-C6 builds on the
+          # 3.x framework, whose libraries are their own package, and gets the C6 core (fetch-core.sh esp32c6).
           F="$HOME/.platformio/packages/framework-arduinoespressif32"
+          L="$HOME/.platformio/packages/framework-arduinoespressif32-libs"
           if [ -d "$F/tools/sdk/esp32s3" ] || [ -d "$F/tools/sdk/esp32c3" ] || [ -d "$F/tools/sdk/esp32" ]; then
             [ -d "$F/tools/sdk" ] && echo "is=yes" >> "$GITHUB_OUTPUT"
+          elif [ -d "$L/esp32c6" ]; then   # the C6 core replaces only esp32c6's libraries
+            echo "is=yes" >> "$GITHUB_OUTPUT"
+            echo "core=esp32c6" >> "$GITHUB_OUTPUT"
           fi
       - uses: actions/cache@v4
         if: steps.esp32.outputs.is == 'yes'
         with:
-          path: ${{ runner.temp }}/lou-core/lou-esp32-core-*.tar.xz
-          key: lou-esp32-core-${{ hashFiles('scripts/esp32-core/fetch-core.sh') }}
+          path: ${{ runner.temp }}/lou-core/lou-esp32*-core-*.tar.xz
+          key: lou-esp32-core-${{ steps.esp32.outputs.core }}-${{ hashFiles('scripts/esp32-core/fetch-core.sh') }}
       - name: lou's ESP32 core
         if: steps.esp32.outputs.is == 'yes'
         run: |
-          bash scripts/esp32-core/fetch-core.sh "$RUNNER_TEMP/lou-core"
+          bash scripts/esp32-core/fetch-core.sh "$RUNNER_TEMP/lou-core" ${{ steps.esp32.outputs.core }}
           echo "LOU_ESP32_CORE=$RUNNER_TEMP/lou-core/packages" >> "$GITHUB_ENV"
       - name: Build
         env:
