@@ -237,7 +237,8 @@ void Fork::markRunningImageValid(const char*) { _image_valid = true; }
 
 // While the node is not listening for commands nothing is ever verified, so the bridge
 // is the proof: a slot has published since boot, and the image has stayed up ten
-// minutes (otaImageProven). Asked every few seconds until it holds, then never again.
+// minutes (otaImageProven). A listening node waits a day for a command first (L22-X42).
+// Asked every few seconds until it holds, then never again.
 void Fork::proveImageByBridge() {
   if (_image_valid) return;
 #ifdef WITH_MQTT_COMMAND
@@ -248,9 +249,9 @@ void Fork::proveImageByBridge() {
 #else
   const bool listening = false;
 #endif
-  if (listening) return;
   const unsigned long now = millis();
-  if (now < OTA_PROOF_UPTIME_MS || (long)(now - _ota_proof_next) < 0) return;
+  if (now < (listening ? OTA_PROOF_LISTENING_MS : OTA_PROOF_UPTIME_MS) ||
+      (long)(now - _ota_proof_next) < 0) return;
   _ota_proof_next = now + 5000;
   bool published = false;
   for (int i = 0; i < RUNTIME_MQTT_SLOTS && !published; i++) {
@@ -258,7 +259,8 @@ void Fork::proveImageByBridge() {
     published = MQTTBridge::getSlotStatusSnapshot(i, &slot) && slot.publish_ok > 0;
   }
   if (otaImageProven(false, listening, now, published)) {
-    markRunningImageValid("the bridge published and it ran ten minutes");
+    markRunningImageValid(listening ? "the bridge published and it ran a day with no command"
+                                    : "the bridge published and it ran ten minutes");
   }
 }
 

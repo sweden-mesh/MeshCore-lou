@@ -115,10 +115,16 @@ static inline bool otaImageProvenByBridge(uint32_t uptime_ms, bool any_slot_publ
 // whose plane is switched off or has no slot, no topics or no key: there no command can ever
 // arrive, and waiting for one would leave every new image pending, rolled back on
 // the next reboot, and with ota.auto on pulled and rolled back again, for ever.
+// A node that listens but whose owner sends nothing after an update is the same case,
+// later (L22-X42, operator 2026-12-12: LOUTEST ran lou-22rc 17 h pending and the next reset
+// returned it to lou-21): after a day up the bridge proves its image too.
+#define OTA_PROOF_LISTENING_MS   (24UL * 3600UL * 1000UL)
+
 static inline bool otaImageProven(bool command_verified, bool plane_listening,
                                   uint32_t uptime_ms, bool any_slot_published) {
   if (command_verified) return true;
-  return !plane_listening && otaImageProvenByBridge(uptime_ms, any_slot_published);
+  if (plane_listening && uptime_ms < OTA_PROOF_LISTENING_MS) return false;
+  return otaImageProvenByBridge(uptime_ms, any_slot_published);
 }
 
 // Neither proof above says anything about LoRa: an image whose radio driver is broken but
