@@ -116,9 +116,17 @@ TEST(OtaProof, AVerifiedCommandAlwaysProvesAnImage) {
   EXPECT_TRUE(otaImageProven(true, false, 0, false));
 }
 
-TEST(OtaProof, WhileThePlaneListensOnlyACommandDoes) {
+TEST(OtaProof, WhileThePlaneListensOnlyACommandDoesForADay) {
   const uint32_t day = 24UL * 3600UL * 1000UL;
-  EXPECT_FALSE(otaImageProven(false, true, day, true));
+  EXPECT_FALSE(otaImageProven(false, true, 10UL * 60UL * 1000UL, true));
+  EXPECT_FALSE(otaImageProven(false, true, day - 1, true));
+}
+
+TEST(OtaProof, AfterADayUpAListeningNodeFallsBackToTheBridge) {
+  const uint32_t day = 24UL * 3600UL * 1000UL;
+  EXPECT_TRUE(otaImageProven(false, true, day, true));
+  EXPECT_FALSE(otaImageProven(false, true, day, false));      // never published: still pending
+  EXPECT_FALSE(otaImageProven(false, true, 3UL * day, false));
 }
 
 TEST(OtaProof, APlaneThatIsOffOrSlotlessFallsBackToTheBridge) {

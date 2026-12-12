@@ -108,7 +108,7 @@ visit. What counts as proof depends on the image's features ([fork.md](fork.md))
 
 | image | proof |
 |---|---|
-| with remote command (`rc`) | it has **verified one signed command**: the radio came up, WiFi and the bridge reached the broker, and the owner can still reach the node -- and the control plane comes back with the old image if not |
+| with remote command (`rc`) | it has **verified one signed command**: the radio came up, WiFi and the bridge reached the broker, and the owner can still reach the node -- and the control plane comes back with the old image if not. From lou-22, when no command has come after **a day** up, the second proof below counts too, so an owner who sends nothing after an update no longer loses the image at the next power cut |
 | without it, or with it while the plane cannot take a command (`cmd` off, no slot or no command key) | **some MQTT slot has published since boot, and it has run ten minutes**: the radio, WiFi, TLS and a broker all work, and it has outlived the watchdog and the reconnect ladder |
 
 Either proof shows WiFi and the broker, not LoRa. From lou-19 the image is also kept only once
