@@ -70,7 +70,14 @@ void ESP32Board::enterDeepSleep(uint32_t secs) {
 #if defined(CONFIG_IDF_TARGET_ESP32C3) || defined(CONFIG_IDF_TARGET_ESP32C6)
   gpio_hold_en((gpio_num_t)P_LORA_NSS);
 #else
-  rtc_gpio_hold_en((gpio_num_t)P_LORA_NSS);
+  // lou, until upstream fixes meshcore-dev/MeshCore#3586: an NSS pin that is not an RTC GPIO (GPIO18
+  // on the LilyGo T-Lora V2.1) cannot take rtc_gpio_hold_en; hold it as a digital pad instead.
+  if (rtc_gpio_is_valid_gpio((gpio_num_t)P_LORA_NSS)) {
+    rtc_gpio_hold_en((gpio_num_t)P_LORA_NSS);
+  } else {
+    gpio_hold_en((gpio_num_t)P_LORA_NSS);
+    gpio_deep_sleep_hold_en();
+  }
 #endif
 #endif
 
