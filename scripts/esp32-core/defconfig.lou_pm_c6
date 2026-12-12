@@ -1,0 +1,11 @@
+# What lou's ESP32-C6 companion core changes against the stock Arduino-ESP32 3.x libraries
+# (framework-arduinoespressif32-libs 5.3.0, ESP-IDF 5.3): power management, off in the stock ones.
+# Appended to the library builder's configs/defconfig.esp32c6 by build-core-c6.sh.
+# The Bluetooth sleep lines of defconfig.lou_pm are for the S3 and C3 controller and are not
+# repeated here: the C6's controller is another one, and its sleep is left as stock.
+
+# Dynamic frequency scaling and automatic light sleep (esp_pm_configure).
+CONFIG_PM_ENABLE=y
+# The idle task may stop the tick and sleep until the next thing is due.
+CONFIG_FREERTOS_USE_TICKLESS_IDLE=y
+CONFIG_FREERTOS_IDLE_TIME_BEFORE_SLEEP=3

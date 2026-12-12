@@ -141,7 +141,8 @@ reading, as before: on those the fixed one acts first. Stored as `lou_lowbatt`; 
 `cpu`, `light` and the real gain of `ble.sleep` need power management compiled into the Arduino
 core (`CONFIG_PM_ENABLE`). The stock core has it off: the firmware asks, is refused, and leaves
 the processor alone (`CompanionPowerEsp32::supported()` is false). lou's ESP32 companion images
-are built with a core of our own that has it on (`scripts/esp32-core/`). With it, the processor runs between 10
+are built with a core of our own that has it on (`scripts/esp32-core/`: the S3, C3 and classic ESP32 on
+Arduino-ESP32 2.0.17; the C6, which needs Arduino-ESP32 3.x, on its own build, `build-core-c6.sh`). With it, the processor runs between 10
 and 80 MHz, and automatic light sleep is used only on boards whose USB port is the chip's own
 (Heltec V4, Xiao S3 and C3); on a board with a USB bridge (Heltec V3) `light` changes nothing.
 While `cpu` or `light` is in force the main loop rests 10 ms whenever the mesh and the app link
