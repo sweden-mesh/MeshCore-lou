@@ -53,8 +53,9 @@ package is; and the component manager resolves ranges against today's registry, 
 every component the stock `versions.txt` names (two that only those depend on came newer: esp-nn
 1.6.0 for TensorFlow Lite, esp_secure_cert_mgr 2.9.4; MeshCore uses neither). The C6L companion
 built against it holds `esp_pm_impl_switch_mode` and `vApplicationSleep` and is 7.9 KB larger.
-Not yet run on a C6 radio, and not yet fetched by CI: the C6 is still built on the stock libraries
-until its packaged libraries are a release file like `esp32-core-2.0.17-pm1`.
+Published 2026-12-12 as the file of the pre-release `esp32-core-c6-3.1.3-pm1`;
+`fetch-core.sh <work dir> esp32c6` fetches and checks it, and the CI matrix gives it to the C6
+companion jobs. Not yet run on a C6 radio.
 
 Only ESP32 companion images use it. Repeater images, and every board that is not an ESP32, are
 built with the stock packages as before.
