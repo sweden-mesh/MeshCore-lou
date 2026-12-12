@@ -108,6 +108,36 @@ get clock.mesh             > on, 2 times, last from 1A2B3C4D
 set clock.mesh on|off      both offering and taking
 ```
 
+## A clock that cannot be the present (lou-22)
+
+A clock that runs ahead is worse than one that was never set. MeshCore moves a clock forward
+only, from the console, from an app and from the mesh, so nothing could bring it back; and every
+radio that hears an advert stamped in the future ignores that sender's later adverts. On
+2026-12-04 a Heltec V4 companion read 2072 after a new image was flashed, and its 21 contacts
+were stamped decades ahead. From lou-22 a time counts only when it can be the present: not after
+1 January 2050, and not more than ten years after the image's own build day.
+
+- **The ESP32's clock across a reset.** An ESP32 keeps its time in RTC memory over a soft reset,
+  with a check word. It uses that time only between 1 March 2026 and 1 January 2050, and only
+  with the check word, which lou-22 writes beside it. A time with no check word (left by the
+  image before) is used only within 30 days before and 400 days after the image's build day.
+  Anything else starts the clock as never set. Stock MeshCore 1.19 checks the lower bound only.
+- **A companion's contacts.** MeshCore sets a companion's clock at every start from its newest
+  contact stamp. A stamp that cannot be a time is no longer followed. Such a stamp is read as
+  1 March 2026, the firmware's earliest time, so the contact is still listed to the app (a stamp
+  of 0 hid it), and the file is mended when the contacts are next saved. The clock is set from a
+  contact stamp only when the stamp is later than that earliest time and can be a time.
+- **The app can set the clock back.** `CMD_SET_DEVICE_TIME` takes an earlier time when the
+  companion's present clock cannot be the present. Stock refuses, which leaves such a radio out
+  of reach of its own app.
+- **The owner's mesh clock.** A repeater does not take a time from its owner's adverts (above)
+  that cannot be the present, so one owner node with a clock ahead cannot carry the owner's
+  other repeaters with it.
+
+A clock that is ahead but still plausible (a few hours or days) is not caught by these rules. On a
+repeater with the command plane, the owner's signed `time <epoch>` sets it either way (see
+[mqtt-control.md](mqtt-control.md), "Mending a clock remotely").
+
 ## Retransmit suppression and contention
 
 Two rules for the floods a repeater passes on, both off by default and every threshold a setting

@@ -186,6 +186,16 @@ message it already took once more. `get waiting.save` shows the setting and how 
 answer its app sooner after a start. Today that is one thing: the GPS is looked for in the loop
 instead of during setup, so a radio with no GPS fitted answers at once rather than after stock's
 5 s wait, and one with a GPS finds it as soon as it speaks. Off, the radio starts as stock 1.19.
-`get boot.quick` shows it.
+`get boot.quick` shows it. Keeping the waiting-message and blocked-list files instead of looking
+for absent ones takes about 1.7 s more off every start, with no setting.
+
+## A clock that cannot be the present
+
+`CMD_SET_DEVICE_TIME` (6) sets the clock forward only, as stock, except when the radio's present
+clock cannot be the present (after 1 January 2050, or more than ten years after the image's build
+day): then it takes an earlier time too, so an app can mend a radio whose clock ran ahead. A
+contact stamp that cannot be a time is read as 1 March 2026, so the contact is still listed, and
+it no longer sets the clock at start. The repeater side and the reasons are in
+[upkeep.md](upkeep.md), "A clock that cannot be the present".
 
 Every answer is at most 160 characters. An error starts with `Error`.
