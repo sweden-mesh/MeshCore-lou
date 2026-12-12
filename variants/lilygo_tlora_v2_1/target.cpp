@@ -14,7 +14,9 @@ EnvironmentSensorManager sensors;
 
 #ifdef DISPLAY_CLASS
   DISPLAY_CLASS display;
-  MomentaryButton user_btn(PIN_USER_BTN, 1000, true);
+  // lou, until upstream fixes meshcore-dev/MeshCore#3586: the T3 V1.6.1 has no button on GPIO0,
+  // and left floating the pin read as a 1 s press that powers the repeater off. The pull-up holds it.
+  MomentaryButton user_btn(PIN_USER_BTN, 1000, true, true);
   UITask ui_task(&board, &display);
 #endif
 
