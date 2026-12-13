@@ -183,12 +183,149 @@ TEST(WaitingLazySave, TheSettingIsOffOrOneToSixtyMinutes) {
   EXPECT_FALSE(waitingSaveSettingOk(-1));
 }
 
-TEST(WaitingFile, AfterTheStartItIsEmptiedOnlyWhenItHeldSomethingAndTheLazySaveIsOff) {
-  EXPECT_TRUE(waitingEmptyAfterLoad(3, 0)) << "read once, not given again at the next start";
-  EXPECT_TRUE(waitingEmptyAfterLoad(-1, 0)) << "unreadable: written empty once";
-  EXPECT_FALSE(waitingEmptyAfterLoad(0, 0)) << "already empty: no write at every start";
-  EXPECT_FALSE(waitingEmptyAfterLoad(3, 5)) << "the lazy save keeps it as the fallback";
-  EXPECT_FALSE(waitingEmptyAfterLoad(-1, 5));
+TEST(WaitingFile, AtTheStartItIsEmptiedOnlyWhenUnreadable) {
+  EXPECT_FALSE(waitingEmptyAfterLoad(3, 3, 0)) << "kept until the app has the messages (L22-X30)";
+  EXPECT_TRUE(waitingEmptyAfterLoad(-1, 0, 0)) << "unreadable: written empty once";
+  EXPECT_TRUE(waitingEmptyAfterLoad(3, 0, 0)) << "every record damaged: written empty once";
+  EXPECT_FALSE(waitingEmptyAfterLoad(0, 0, 0)) << "already empty: no write at every start";
+  EXPECT_FALSE(waitingEmptyAfterLoad(3, 3, 5)) << "the lazy save keeps it as the fallback";
+  EXPECT_FALSE(waitingEmptyAfterLoad(-1, 0, 5));
+}
+
+TEST(WaitingRestored, FiresOnceWhenTheLastRestoredOneHasGone) {
+  WaitingRestored w;
+  w.loaded(2);
+  EXPECT_FALSE(w.leftQueue(0));
+  EXPECT_TRUE(w.leftQueue(0));
+  EXPECT_FALSE(w.leftQueue(0)) << "once";
+}
+
+TEST(WaitingRestored, OnlyRestoredPositionsCount) {
+  WaitingRestored w;
+  w.loaded(2);
+  EXPECT_FALSE(w.leftQueue(2)) << "a message that came after the start";
+  EXPECT_FALSE(w.leftQueue(1));
+  EXPECT_TRUE(w.leftQueue(0));
+}
+
+TEST(WaitingRestored, NothingRestoredNeverFires) {
+  WaitingRestored w;
+  w.loaded(0);
+  EXPECT_FALSE(w.leftQueue(0));
+  w.loaded(-1);
+  EXPECT_FALSE(w.leftQueue(0));
+}
+
+// The power-off and the starts after it, with the file on flash and the queue in memory, wired the
+// way MyMesh wires them (lazy save off, the default).
+struct Board {
+  std::vector<int> file;        // what /lou_waiting holds
+  bool file_ok = true;          // false: the header cannot be read
+  int writes = 0;               // flash writes of the file
+  std::vector<int> queue;
+  QueueHandover handover;
+  WaitingRestored restored;
+  std::vector<int> app_got;
+
+  void writeFile(const std::vector<int>& v) { file = v; file_ok = true; writes++; }
+  void powerOff() { writeFile(queue); queue.clear(); handover = QueueHandover(); restored = WaitingRestored(); }
+  void reset() { queue.clear(); handover = QueueHandover(); restored = WaitingRestored(); }   // power lost, no save
+  void start() {
+    int count = file_ok ? (int)file.size() : -1;
+    if (file_ok) queue = file;
+    if (waitingEmptyAfterLoad(count, (int)queue.size(), 0)) writeFile({});
+    else restored.loaded((int)queue.size());
+  }
+  void leftQueue(int pos) { if (restored.leftQueue(pos)) writeFile({}); }
+  void arrive(int m) { queue.push_back(m); }
+  // The app's "next message, please", as in MyMesh's CMD_SYNC_NEXT_MESSAGE.
+  int sync() {
+    if (handover.appAsksNext() && !queue.empty()) { queue.erase(queue.begin()); leftQueue(0); }
+    if (queue.empty()) return 0;
+    handover.served(true);
+    app_got.push_back(queue.front());
+    return queue.front();
+  }
+  void readAll() { while (sync() != 0) {} }
+};
+
+TEST(PowerOff, ASecondStartBeforeTheAppCameLosesNothing) {
+  Board b;
+  b.queue = { 1, 2, 3 };
+  b.powerOff();
+  b.start();                    // the start nobody saw
+  b.reset();
+  b.start();                    // the reset by hand
+  EXPECT_EQ((std::vector<int>{ 1, 2, 3 }), b.queue) << "L22-X30: emptied at the first start, these were lost";
+  b.readAll();
+  EXPECT_EQ((std::vector<int>{ 1, 2, 3 }), b.app_got);
+}
+
+TEST(PowerOff, ManyStartsBeforeTheAppCameLoseNothingAndWriteNothing) {
+  Board b;
+  b.queue = { 1, 2 };
+  b.powerOff();
+  int after_poweroff = b.writes;
+  for (int i = 0; i < 5; i++) { b.start(); b.reset(); }
+  b.start();
+  EXPECT_EQ(after_poweroff, b.writes) << "a start costs no write";
+  EXPECT_EQ((std::vector<int>{ 1, 2 }), b.queue);
+}
+
+TEST(PowerOff, OnceTheAppHasThemTheFileIsEmptiedOnceAndNotRestoredAgain) {
+  Board b;
+  b.queue = { 1, 2, 3 };
+  b.powerOff();
+  b.start();
+  int before = b.writes;
+  b.readAll();
+  EXPECT_EQ(before + 1, b.writes) << "one write, after the app has read the last";
+  EXPECT_TRUE(b.file.empty());
+  b.reset();
+  b.start();
+  EXPECT_TRUE(b.queue.empty()) << "not given twice";
+  EXPECT_EQ(before + 1, b.writes) << "an empty file is not written again at start";
+}
+
+TEST(PowerOff, AStartHalfwayThroughGivesSomeTwiceNeverNone) {
+  Board b;
+  b.queue = { 1, 2, 3 };
+  b.powerOff();
+  b.start();
+  b.sync(); b.sync();           // 1 taken, 2 handed out
+  b.reset();
+  b.start();
+  EXPECT_EQ((std::vector<int>{ 1, 2, 3 }), b.queue) << "the app drops the repeats";
+}
+
+TEST(PowerOff, NewMessagesDoNotHoldTheFileOpen) {
+  Board b;
+  b.queue = { 1 };
+  b.powerOff();
+  b.start();
+  b.arrive(7);
+  EXPECT_EQ(1, b.sync());
+  EXPECT_EQ(7, b.sync());       // 1 has gone: the file is emptied, 7 still waits in memory
+  EXPECT_TRUE(b.file.empty());
+}
+
+TEST(PowerOff, AFullQueueThrowingOutARestoredOneCountsIt) {
+  Board b;
+  b.queue = { 1, 2 };
+  b.powerOff();
+  b.start();
+  b.queue.erase(b.queue.begin()); b.leftQueue(0);   // thrown out to make room
+  EXPECT_EQ((std::vector<int>{ 1, 2 }), b.file);
+  b.readAll();
+  EXPECT_TRUE(b.file.empty());
+}
+
+TEST(PowerOff, AnUnreadableFileIsWrittenEmptyAtStart) {
+  Board b;
+  b.file_ok = false;
+  b.start();
+  EXPECT_EQ(1, b.writes);
+  EXPECT_TRUE(b.queue.empty());
 }
 
 int main(int argc, char** argv) {

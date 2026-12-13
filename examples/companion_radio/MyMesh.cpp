@@ -234,6 +234,7 @@ void MyMesh::addToOfflineQueue(const uint8_t frame[], int len) {
         for (int i = pos; i < offline_queue_len - 1; i++) { // delete oldest channel msg from queue
           offline_queue[i] = offline_queue[i + 1];
         }
+        waitingLeftQueue(pos);    // lou (L22-X30)
         MESH_DEBUG_PRINTLN("INFO: removed oldest channel message from queue.");
         offline_queue[offline_queue_len - 1].len = len;
         memcpy(offline_queue[offline_queue_len - 1].buf, frame, len);
@@ -259,6 +260,7 @@ int MyMesh::getFromOfflineQueue(uint8_t frame[]) {
     for (int i = 0; i < offline_queue_len; i++) { // delete top item from queue
       offline_queue[i] = offline_queue[i + 1];
     }
+    waitingLeftQueue(0);   // lou (L22-X30)
     return len;
   }
   return 0; // queue is empty
@@ -3339,6 +3341,20 @@ void MyMesh::saveWaitingMessages() {
   if (!ok) _store->removeFile(WAITING_FILE_NAME);   // half a file is worse than none
 }
 
+// The file with a count of 0, whatever the queue holds.
+void MyMesh::emptyWaitingFile() {
+  const int held = offline_queue_len;
+  offline_queue_len = 0;
+  saveWaitingMessages();
+  offline_queue_len = held;
+}
+
+// A message left the queue from [position]: when it was the last one restored at start, the file is
+// emptied now (lazy save off; with it on, its own save covers it).
+void MyMesh::waitingLeftQueue(int position) {
+  if (_restored.leftQueue(position) && _prefs.lou_waiting_save == 0) emptyWaitingFile();
+}
+
 // At start: what the last power-off saved, once. A file that is damaged gives what it holds up to
 // the damage.
 void MyMesh::loadWaitingMessages() {
@@ -3357,13 +3373,10 @@ void MyMesh::loadWaitingMessages() {
     file.close();
     // With the lazy save on, the file stays as it is: it is the copy a crash falls back to until
     // the next save (a message the app took in between may then come again, which the app drops).
-    // Without it, what was read is emptied, so it is not given twice; the file itself stays.
-    if (waitingEmptyAfterLoad(count, _prefs.lou_waiting_save)) {
-      const int held = offline_queue_len;
-      offline_queue_len = 0;
-      saveWaitingMessages();
-      offline_queue_len = held;
-    }
+    // Without it, what was read stays in the file until the app has taken it (L22-X30), then the
+    // file is emptied once; the file itself stays.
+    if (waitingEmptyAfterLoad(count, offline_queue_len, _prefs.lou_waiting_save)) emptyWaitingFile();
+    else if (_prefs.lou_waiting_save == 0) _restored.loaded(offline_queue_len);
   } else {
     saveWaitingMessages();   // no file yet: an empty one, so the next start finds it at once
   }

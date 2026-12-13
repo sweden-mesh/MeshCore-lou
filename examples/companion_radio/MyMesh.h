@@ -131,6 +131,8 @@ public:
   // lou: the waiting messages to a file before a power-off, and back at the next start.
   void saveWaitingMessages();
   void loadWaitingMessages();
+  void emptyWaitingFile();
+  void waitingLeftQueue(int position);
   // lou: the key and the settings in two copies each, looked at when the radio starts.
   void advertPosition(double& lat, double& lon) override { roundPosition(_prefs.lou_pos_round, &lat, &lon); }
   bool loadIdentityFromTwoCopies();
@@ -167,6 +169,7 @@ private:
   LowBattery _low_battery;
   WaitingLazySave _waiting_save;      // lou: `set waiting.save <minutes>` (helpers/WaitingMessages.h)
   QueueHandover _handover;            // the head of the queue stays until the app asks for the next
+  WaitingRestored _restored;          // lou: restored at start, still in the file until the app takes them
   BlockList _blocked;                 // senders whose chat messages are thrown away
   SosLimiter _sos_limit, _sos_clear_limit;   // one alarm, one all-clear a minute
   bool sendOnSosChannel(const char* text);

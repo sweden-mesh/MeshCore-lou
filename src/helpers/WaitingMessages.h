@@ -67,14 +67,33 @@ static inline bool waitingSaveSettingOk(int minutes) {
   return minutes >= 0 && minutes <= WAITING_SAVE_MAX_MINUTES;
 }
 
-// After the messages saved at the last power-off were read at start: whether the file is to be
-// written empty now. The file itself is always kept, because on SPIFFS a missing file costs a scan
-// of the whole file system at every look (backlog L22-X34). With the lazy save on it stays as it is,
-// the fallback until the next save; a file that held nothing is not written again, so a start
-// costs no write; a missing or unreadable one (count -1) is written empty once.
-static inline bool waitingEmptyAfterLoad(int count, uint8_t lazy_minutes) {
-  return lazy_minutes == 0 && count != 0;
+// After the messages saved at the last power-off were read at start ([count] in the header, [loaded]
+// taken into the queue): whether the file is to be written empty now. The file itself is always
+// kept, because on SPIFFS a missing file costs a scan of the whole file system at every look
+// (backlog L22-X34). With the lazy save on it stays as it is, the fallback until the next save; a
+// file that held nothing is not written again, so a start costs no write; an unreadable one
+// (count -1), or one whose records were all damaged, is written empty once.
+// Messages that were read are not emptied here: the file keeps them until the app has taken them
+// (WaitingRestored below). Emptied at start, a second start before the app came lost them all
+// (backlog L22-X30).
+static inline bool waitingEmptyAfterLoad(int count, int loaded, uint8_t lazy_minutes) {
+  return lazy_minutes == 0 && (count < 0 || (count > 0 && loaded == 0));
 }
+
+// The messages restored at start, while the file still holds them. Armed with how many were loaded
+// (lazy save off only); each one that leaves the queue counts down, whether the app took it or a
+// full queue threw it out. When the last has gone the file is written empty: one write, after the
+// app has read them, never at start. A start before that restores them again, so the app may see
+// some twice (it drops repeats), never none.
+struct WaitingRestored {
+  int left = 0;
+  void loaded(int n) { left = n > 0 ? n : 0; }
+  // A message left the queue from [position]. True once, when the last restored one has gone.
+  bool leftQueue(int position) {
+    if (left <= 0 || position < 0 || position >= left) return false;
+    return --left == 0;
+  }
+};
 
 // --- 2. the file ---------------------------------------------------------------------------------
 // [ 'L' 'W' ][ version 1 ][ count, 2 bytes LE ] then count times [ length 1 ][ the frame ].
