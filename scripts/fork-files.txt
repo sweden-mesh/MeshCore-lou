@@ -104,3 +104,6 @@ docs/fork-contributing.md
 docs/fork-overview.md
 .github/workflows/upstream.yml
 scripts/upstream-check.sh
+scripts/check_stack_frames.py
+scripts/test_check_stack_frames.py
+scripts/stack-allowlist.txt
