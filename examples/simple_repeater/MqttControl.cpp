@@ -64,6 +64,7 @@ MqttControl::MqttControl()
 void MqttControl::begin(FILESYSTEM* fs) {
   _fs = fs;
   load();
+  loadAt();
   // Alive messages and announces are ordered by (boot, sequence), so the boot counter moves
   // before any can go out; one from an earlier boot then reads as older whatever its
   // sequence. An announce's nonce is the pair, so it must never come twice.
@@ -125,6 +126,52 @@ void MqttControl::load() {
   _announce_critical = c.announce_critical;
   // One save older than the last: a command accepted in the lost save must not run again.
   if (_loaded_from == STAGED_BACKUP) _counter = stagedRestoredCounter(_counter);
+}
+
+#define AT_FILE "/at"
+
+void MqttControl::loadAt() {
+  atReset(&_at);
+  uint8_t buf[AT_FILE_MAX];   // boot only, from setup: the stack is not deep there
+  const size_t len = stagedLoad(_fs, AT_FILE, buf, sizeof(buf));
+  if (len > 0) atDecode(buf, len, &_at);
+}
+
+void MqttControl::saveAt() {
+  static uint8_t buf[AT_FILE_MAX];   // static: saved inside the receive path (L23-5)
+  if (_at.count == 0) {
+    stagedErase(_fs, AT_FILE);
+    return;
+  }
+  const size_t len = atEncode(&_at, buf, sizeof(buf));
+  if (len > 0) stagedSave(_fs, AT_FILE, buf, len);
+}
+
+bool MqttControl::loopAt(uint32_t now, bool clock_never_set, MqttCommandRunner* runner) {
+  if (_at.count == 0) return false;
+  AtDue due = AT_WAIT;
+  const int i = atNextDue(&_at, now, millis(), !mqttCtrlClockUnset(now, clock_never_set), &due);
+  if (i < 0) return false;
+  // Runs once: removed, and the removal written, before it runs. A cut after this line loses the
+  // command rather than running it twice, as the counter is saved before any command runs.
+  static AtEntry e;
+  e = _at.held[i];
+  atRemoveAt(&_at, (uint8_t)i);
+  saveAt();
+  if (due == AT_DROP) {
+    atRecord(&_at, e.id, now, "dropped: over 1 h late after a restart");
+    return false;
+  }
+  static char reply[MQTTCTRL_MAX_REPLY];
+  reply[0] = 0;
+  // Judged again: a later image may deny what an earlier one held.
+  if (atInnerRefused(e.command, e.len) || !mqttCtrlCommandAllowed(e.command, e.len, FORK_AUTO_REPLY)) {
+    strcpy(reply, "Err - refused when it was due");
+  } else if (runner != NULL) {
+    runner->runCommand(mqttCtrlSenderStamp(now), e.command, reply);
+  }
+  atRecord(&_at, e.id, now, reply[0] ? reply : "OK");
+  return true;
 }
 
 void MqttControl::toStored(MqttCtrlStoredConfig* c) const {
@@ -301,6 +348,38 @@ MqttCtrlResult MqttControl::execute(const MqttCtrlEnvelope& env, bool mesh,
   char command[MQTTCTRL_MAX_COMMAND + 1];
   memcpy(command, env.command, env.command_len);
   command[env.command_len] = 0;
+  // `at` never reaches the console: it holds, lists or cancels here (AtLogic.h). Its inner
+  // command was judged by the allow and deny rules in the authorise step above.
+  uint32_t at_number = 0;
+  size_t at_inner = 0;
+  switch (atParse(command, env.command_len, &at_number, &at_inner)) {
+    case AT_LIST:
+      atDescribe(&_at, reply, MQTTCTRL_MAX_REPLY);
+      return MQTTCTRL_OK;
+    case AT_CANCEL:
+      if (atCancel(&_at, at_number)) {
+        saveAt();
+        sprintf(reply, "OK - %lu cancelled", (unsigned long)at_number);
+      } else {
+        strcpy(reply, "Err - at: nothing held with that counter");
+      }
+      return MQTTCTRL_OK;
+    case AT_HOLD: {
+      const size_t inner_len = env.command_len - at_inner;
+      const AtHoldCheck check = atCheckHold(&_at, now, !mqttCtrlClockUnset(now, clock_never_set),
+                                            at_number, inner_len);
+      if (check != AT_HOLD_OK) {
+        strcpy(reply, atHoldCheckText(check));
+        return MQTTCTRL_OK;
+      }
+      atAdd(&_at, env.counter, at_number, now, millis(), command + at_inner, inner_len);
+      saveAt();
+      sprintf(reply, "OK - held as %lu, runs at %lu", (unsigned long)env.counter, (unsigned long)at_number);
+      return MQTTCTRL_OK;
+    }
+    default:
+      break;
+  }
   // `rekey` never reaches the console: only a command the key in use signed gets here.
   if (mqttCtrlIsRekey(command, env.command_len)) {
     char hex[PUB_KEY_SIZE * 2 + 1];

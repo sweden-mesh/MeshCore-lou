@@ -194,6 +194,7 @@ class Fork {
   // its outcome.
   void debugLine(const char* fmt, ...);
   bool clockNeverSet(uint32_t now) const;
+  void loopAt();
   void formatNodeStats(char* reply);
   void formatSensors(char* reply);
 
