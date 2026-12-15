@@ -1074,8 +1074,10 @@ static inline bool mqttCtrlMeshAllowance(const char* command, size_t len) {
 // applies in full: the allowance repairs an uplink there is none of, and `ota check`,
 // `ota update`, `cmd ping` and the broker slots' settings (`set mqttN.<leaf>`) need one.
 // Refused as not-allowed, as a trigger is on an image without auto-reply, rather than left to
-// the CLI to answer "unknown".
+// the CLI to answer "unknown". An `at` is judged by the command it holds (operator 2026-12-15).
 static inline bool mqttCtrlNeedsUplink(const char* command, size_t len) {
+  size_t inner = 0;
+  if (atParse(command, len, NULL, &inner) == AT_HOLD) return mqttCtrlNeedsUplink(command + inner, len - inner);
   const size_t hlen = strlen("set mqtt");
   if (len > hlen + 1 && strncasecmp(command, "set mqtt", hlen) == 0 &&
       command[hlen] >= '0' && command[hlen] <= '9' && command[hlen + 1] == '.') return true;
