@@ -5,6 +5,9 @@
 
 #ifndef NO_FORK_UPKEEP
 #include <helpers/UpkeepLogic.h>
+#if defined(ESP_PLATFORM)
+size_t getArduinoLoopTaskStackSize(void);   // arduino-esp32 main.cpp
+#endif
 
 #define UPKEEP_CONFIG_FILE  "/upkeep"
 #define UPKEEP_STAMP_FILE   "/advstamp"
@@ -223,6 +226,19 @@ bool Fork::handleUpkeepCommand(char* command, char* reply) {
   const uint32_t now = _mesh._ms->getMillis();
   uint32_t v;
 
+  if (strcmp(command, "get stack") == 0) {
+    // Commands run on the loop task, so the current task is the one measured.
+#if defined(ESP_PLATFORM)
+    upkeepStackAnswer(reply, 160, (uint32_t)uxTaskGetStackHighWaterMark(NULL),       // bytes on ESP-IDF
+                      (uint32_t)getArduinoLoopTaskStackSize());
+#elif defined(NRF52_PLATFORM)
+    upkeepStackAnswer(reply, 160, (uint32_t)uxTaskGetStackHighWaterMark(NULL) * 4,   // words here
+                      4096);   // the Adafruit core's LOOP_STACK_SZ, 256*4 words, fixed in main.cpp
+#else
+    upkeepStackAnswer(reply, 160, 0, 0);
+#endif
+    return true;
+  }
   if (strcmp(command, "get cutoff") == 0) {
     int n = sprintf(reply, "> %s, stop %u mV, resume %u mV", _upkeep.cutoff ? "on" : "off",
                     _upkeep.stop_mv, _upkeep.resume_mv);

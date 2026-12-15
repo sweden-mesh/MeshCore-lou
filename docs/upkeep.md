@@ -160,3 +160,15 @@ set retx.window <10-3600>  seconds, 60 by default
 A dropped retransmit is airtime saved, and a flood that only this node would have carried further
 is lost: whether either rule helps is a matter for the before-and-after nights. The Wio-E5 mini's
 `rc` image has neither, for want of flash (`NO_FORK_RETX`).
+
+## The loop task's stack
+
+```
+get stack                  > loop: 2864 of 4096 B used at most, 1232 B never touched (69 %)
+```
+
+The most stack the loop task has used since boot, out of its size: 4096 bytes on an nRF52, 8192 on
+most ESP32 boards. Read-only, and allowed over the command plane. The build checks the deepest call
+chains it can see (`scripts/check_stack_chain.py`), but calls through pointers and precompiled code
+are not in that figure; this is the real one. A board without a loop task (RP2040, STM32) answers
+with an error.
