@@ -2755,6 +2755,17 @@ TEST(MeshOnly, TheUplinksRepairsAndItsUpdateAreRefused) {
   EXPECT_FALSE(mqttCtrlNeedsUplink("set mqtt.iata GOT", 17));
   EXPECT_FALSE(mqttCtrlNeedsUplink("set mqtt1", 9));
   EXPECT_FALSE(mqttCtrlNeedsUplink("set mqttx.preset a", 18));
+  // An `at` is judged by what it holds: a held `ota check` needs an uplink, a held `get name` not.
+  const char* held_up[] = { "at 1900000000 ota check", "at 1900000000 OTA CHECK", "at 1900000000 set mqtt1.preset a" };
+  for (const char* c : held_up) {
+    EXPECT_TRUE(mqttCtrlNeedsUplink(c, strlen(c))) << c;
+    EXPECT_FALSE(mqttCtrlMeshCommandAllowed(c, strlen(c), true, false)) << c;
+    EXPECT_TRUE(mqttCtrlMeshCommandAllowed(c, strlen(c), true)) << c;
+  }
+  EXPECT_FALSE(mqttCtrlNeedsUplink("at 1900000000 get name", 22));
+  EXPECT_TRUE(mqttCtrlMeshCommandAllowed("at 1900000000 get name", 22, true, false));
+  EXPECT_FALSE(mqttCtrlNeedsUplink("at 1900000000 ota checkx", 24));
+  EXPECT_FALSE(mqttCtrlNeedsUplink("at", 2));
 }
 
 TEST(MeshOnly, CounterExpiryAndDenyListAreUnchanged) {
