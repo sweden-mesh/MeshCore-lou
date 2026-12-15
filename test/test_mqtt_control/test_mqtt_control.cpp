@@ -1813,6 +1813,14 @@ static const char* const known_commands[] = {
   "set dutycycle 10", "tempradio 869 62.5 8 8", "advert", "alert test", "set advert.interval 1",
   "time 1900000000", "log", "stats-core", "floodscan", "set", "get",
   "filter", "filter add type=advert hops>3", "filter on 1", "filterx",
+  // lou-23: `at`, and the command it holds judged by the same rules
+  "at", "at cancel 17", "at 1900000000 reboot", "at 1900000000 set txdelay 0.5",
+  "at 1900000000 get stats", "at 1900000000 region save", "at 1900000000 trigger test",
+  "at 1900000000 advert", "at 1900000000 time 1900000000", "at 1900000000 clock sync",
+  "at 1900000000 rekey 00", "at 1900000000 at 1900000001 ver", "at 1900000000 cmd ping",
+  "at 1900000000 set prv.key 00", "at 1900000000 erase", "at 1900000000 set autoreply on",
+  "at 1900000000", "at cancel", "at cancel x", "at x ver", "atx",
+  "at 99999999999 ver", "AT 1900000000 ver",
 };
 
 // test/data/command-verdicts.txt is the arrc image's (with auto-reply, as every release
