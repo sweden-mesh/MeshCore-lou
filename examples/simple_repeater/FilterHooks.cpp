@@ -1,50 +1,24 @@
 // The forwarding filter (docs/filter.md, helpers/FilterLogic.h): rules set, read and switched
 // live, by console or over the command plane; a new rule is a dry run. The rules are /filter.
 #include "MyMesh.h"
+#include <helpers/StagedFileArduino.h>
 
 #ifdef FORK_FILTER
 
 #define FILTER_FILE        "/filter"
 #define FILTER_REPLY_ROOM  150          // the list stops before the reply buffer does
 
-// Same shape as AutoReply's and MqttControl's: the filesystem call differs per platform.
-static File openRead(FILESYSTEM* fs, const char* filename) {
-  #if defined(RP2040_PLATFORM)
-    return fs->open(filename, "r");
-  #else
-    return fs->open(filename);
-  #endif
-}
-
-static File openWrite(FILESYSTEM* fs, const char* filename) {
-  #if defined(NRF52_PLATFORM) || defined(STM32_PLATFORM)
-    fs->remove(filename);
-    return fs->open(filename, FILE_O_WRITE);
-  #elif defined(RP2040_PLATFORM)
-    return fs->open(filename, "w");
-  #else
-    return fs->open(filename, "w", true);
-  #endif
-}
-
 void Fork::filterBegin() {
-  if (!_mesh._fs->exists(FILTER_FILE)) return;
-  File file = openRead(_mesh._fs, FILTER_FILE);
-  if (!file) return;
   uint8_t buf[FILTER_CONFIG_BYTES];
-  size_t len = file.read(buf, sizeof(buf));
-  file.close();
+  size_t len = stagedLoad(_mesh._fs, FILTER_FILE, buf, sizeof(buf));   // staged (L23-1)
+  if (len == 0) return;
   filterDecode(buf, len, _filter);
 }
 
 void Fork::filterSave() {
   uint8_t buf[FILTER_CONFIG_BYTES];
   size_t len = filterEncode(_filter, buf, sizeof(buf));
-  File file = openWrite(_mesh._fs, FILTER_FILE);
-  if (file) {
-    file.write(buf, len);
-    file.close();
-  }
+  stagedSave(_mesh._fs, FILTER_FILE, buf, len);
 }
 
 // Whether a rule that is on drops the packet; every rule that matches counts it.

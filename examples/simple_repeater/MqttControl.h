@@ -5,6 +5,7 @@
 #include <Mesh.h>
 #include <helpers/ForkText.h>
 #include <helpers/IdentityStore.h>
+#include <helpers/StagedFile.h>
 #include <helpers/MqttControlLogic.h>
 #include <helpers/MqttControlV3.h>
 #include <helpers/TransmitBudgetState.h>
@@ -59,6 +60,7 @@ class MqttControl {
   FILESYSTEM* _fs;
   bool _enabled;
   uint32_t _counter;          // highest command counter accepted, persisted
+  StagedSource _loaded_from;  // where this boot's settings came from (L23-1), for get cmd
   uint8_t _slot;              // 1-based MQTT slot to listen and answer on, 0 = none
   char _pubkey[PUB_KEY_SIZE * 2 + 1];   // hex public key commands must be signed by
   uint8_t _key_via;           // MqttCtrlKeyVia: how _pubkey was set
@@ -121,6 +123,7 @@ public:
                            SlidingBudget* const* replies, uint8_t reply_count);
   bool isEnabled() const { return _enabled; }
   uint32_t counter() const { return _counter; }
+  StagedSource loadedFrom() const { return _loaded_from; }
   uint8_t slot() const { return _slot; }
   // `set cmd on` with no slot configured chooses one (MyMesh::autoSetupMqttControl).
   void setSlotAndEnable(uint8_t slot) { _slot = slot; _enabled = true; save(); }

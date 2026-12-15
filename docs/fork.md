@@ -126,6 +126,43 @@ Observer node that takes the full image over the air from `ar` or `rc` finds the
 lacked switched off at the first start, once. Only "on" is changed; the rest of the file
 stays, the command key included ([ota.md](ota.md), `src/helpers/ForkArrival.h`).
 
+### A power cut during a save
+
+From lou-23 every settings file a feature owns (`/mqttcontrol`, `/autoreply`, `/ota`, `/filter`,
+`/upkeep`, `/autoscope`, `/mccobs`) is saved in stages (`src/helpers/StagedFile.h`). Before, a save
+rewrote the file in place, and on nRF52 the old file was removed before the new one was opened:
+a power cut between the two left no file, and `/mqttcontrol` without its command key is a node
+its owner can no longer reach.
+
+A save now goes like this:
+
+1. Write the new copy to `<file>.tmp`, followed by 8 bytes: a CRC-32, the length and a marker.
+2. Read the copy back and check it.
+3. Rename the old file to `<file>.bak`.
+4. Rename `.tmp` to the file.
+5. Remove `.bak`.
+
+At boot, the node takes the first whole copy of the file, `.tmp` or `.bak`, in that order, and
+puts it back under the file's name. A copy that fails its check is never used, so the node gets
+the old settings or the new ones, never a mix of the two.
+
+- **Settings from `.bak`:** these are one save older than the last. The command counter then
+  moves forward by 50, so a command that the lost save had accepted cannot be accepted again.
+  mccontrol's counters are seconds, so the owner notices nothing. `get cmd` ends with
+  `settings from the backup (counter +50)`.
+- **No whole copy at all:** `get cmd` ends with `settings lost (no whole copy)`, so the owner knows
+  why remote control is off.
+- **A file written by lou-22 or older** has no length and no CRC. The node reads it as it is,
+  once, and writes it in the new form at the next save.
+- **After a downgrade or a rollback to lou-22:** the settings still start at byte 0, and the 8
+  bytes at the end come after every field lou-22 knows, so it reads the file as before. The one
+  exception is `/autoscope`: lou-22 checks that file's exact length, refuses it, and the repeater
+  then declares no region until it is set again.
+
+Three files stay as they were: `/advstamp`, where losing it costs one early advert;
+`/txbudget` and the OTA arrival marker, which are written just before a planned restart and read
+once.
+
 ## Where the features attach
 
 All feature code lives in files of its own; the repeater's `MyMesh` holds one `Fork` object

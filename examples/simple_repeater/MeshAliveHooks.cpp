@@ -4,31 +4,12 @@
 // the sender without the Observer bridge, the catching side with it. Every decision is in
 // src/helpers/MeshAliveLogic.h (test/test_mqtt_v3); this is the state and the I/O.
 #include "MyMesh.h"
+#include <helpers/StagedFileArduino.h>
 
 #ifdef FORK_ANNOUNCE
 
-// Same shape as AutoReply's and MqttControl's: the filesystem call differs per platform.
 #ifdef FORK_LADDER
 #define MREPORT_TABLE_FILE  "/mccobs"
-
-static File openRead(FILESYSTEM* fs, const char* filename) {
-  #if defined(RP2040_PLATFORM)
-    return fs->open(filename, "r");
-  #else
-    return fs->open(filename);
-  #endif
-}
-
-static File openWrite(FILESYSTEM* fs, const char* filename) {
-  #if defined(NRF52_PLATFORM) || defined(STM32_PLATFORM)
-    fs->remove(filename);
-    return fs->open(filename, FILE_O_WRITE);
-  #elif defined(RP2040_PLATFORM)
-    return fs->open(filename, "w");
-  #else
-    return fs->open(filename, "w", true);
-  #endif
-}
 #endif
 
 // Where an announce may go: the region home, else the default scope. With neither there is
@@ -151,23 +132,16 @@ void Fork::loopAnnounce() {
 // ---- the ladder (MeshReportLogic.h): zero-hop, then a learnt path, then the flood ----------
 
 void Fork::loadObservers() {
-  if (!_mesh._fs->exists(MREPORT_TABLE_FILE)) return;
-  File file = openRead(_mesh._fs, MREPORT_TABLE_FILE);
-  if (!file) return;
   uint8_t buf[MREPORT_TABLE_SIZE];
-  size_t len = file.read(buf, sizeof(buf));
-  file.close();
+  size_t len = stagedLoad(_mesh._fs, MREPORT_TABLE_FILE, buf, sizeof(buf));   // staged (L23-1)
+  if (len == 0) return;
   mreportTableDecode(buf, len, &_observers);
 }
 
 void Fork::saveObservers() {
   uint8_t buf[MREPORT_TABLE_SIZE];
   size_t len = mreportTableEncode(&_observers, buf);
-  File file = openWrite(_mesh._fs, MREPORT_TABLE_FILE);
-  if (file) {
-    file.write(buf, len);
-    file.close();
-  }
+  stagedSave(_mesh._fs, MREPORT_TABLE_FILE, buf, len);
   _observers_changed = false;
 }
 

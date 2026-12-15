@@ -2,6 +2,7 @@
 // the images without Wi-Fi, the spread of the node's own flood advert and the per-sender
 // advert limit. In every image; the settings are the file /upkeep.
 #include "MyMesh.h"
+#include <helpers/StagedFileArduino.h>
 
 #ifndef NO_FORK_UPKEEP
 #include <helpers/UpkeepLogic.h>
@@ -41,23 +42,16 @@ void Fork::upkeepBegin() {
       file.close();
     }
   }
-  if (!_mesh._fs->exists(UPKEEP_CONFIG_FILE)) return;
-  File file = openRead(_mesh._fs, UPKEEP_CONFIG_FILE);
-  if (!file) return;
   uint8_t buf[UPKEEP_CONFIG_BYTES];
-  size_t len = file.read(buf, sizeof(buf));
-  file.close();
+  size_t len = stagedLoad(_mesh._fs, UPKEEP_CONFIG_FILE, buf, sizeof(buf));   // staged (L23-1)
+  if (len == 0) return;
   upkeepConfigDecode(buf, len, &_upkeep);
 }
 
 void Fork::upkeepSave() {
   uint8_t buf[UPKEEP_CONFIG_BYTES];
   size_t len = upkeepConfigEncode(&_upkeep, buf, sizeof(buf));
-  File file = openWrite(_mesh._fs, UPKEEP_CONFIG_FILE);
-  if (file) {
-    file.write(buf, len);
-    file.close();
-  }
+  stagedSave(_mesh._fs, UPKEEP_CONFIG_FILE, buf, len);
 }
 
 void Fork::loopUpkeep() {

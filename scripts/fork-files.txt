@@ -109,3 +109,6 @@ scripts/test_check_stack_frames.py
 scripts/stack-allowlist.txt
 scripts/check_stack_chain.py
 scripts/test_check_stack_chain.py
+src/helpers/StagedFile.h
+src/helpers/StagedFileArduino.h
+test/test_staged_file/test_staged_file.cpp
