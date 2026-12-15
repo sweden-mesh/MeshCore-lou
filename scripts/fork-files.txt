@@ -107,3 +107,5 @@ scripts/upstream-check.sh
 scripts/check_stack_frames.py
 scripts/test_check_stack_frames.py
 scripts/stack-allowlist.txt
+scripts/check_stack_chain.py
+scripts/test_check_stack_chain.py
