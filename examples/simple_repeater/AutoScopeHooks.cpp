@@ -3,39 +3,17 @@
 // a beacon, puts the domain's fingerprint in its advert and reports neighbours that declare
 // another. The declaration and the beacon interval are /autoscope.
 #include "MyMesh.h"
+#include <helpers/StagedFileArduino.h>
 
 #ifdef WITH_AUTO_SCOPE
 
 #define AUTOSCOPE_REPLY_ROOM  150   // the reply buffer, as CommonCLI's
 
-// Same shape as the other features': the filesystem call differs per platform.
-static File openRead(FILESYSTEM* fs, const char* filename) {
-  #if defined(RP2040_PLATFORM)
-    return fs->open(filename, "r");
-  #else
-    return fs->open(filename);
-  #endif
-}
-
-static File openWrite(FILESYSTEM* fs, const char* filename) {
-  #if defined(NRF52_PLATFORM) || defined(STM32_PLATFORM)
-    fs->remove(filename);
-    return fs->open(filename, FILE_O_WRITE);
-  #elif defined(RP2040_PLATFORM)
-    return fs->open(filename, "w");
-  #else
-    return fs->open(filename, "w", true);
-  #endif
-}
-
 void Fork::autoScopeBegin() {
   _as_name[0] = 0;
-  if (!_mesh._fs->exists(AUTOSCOPE_FILENAME)) return;
-  File file = openRead(_mesh._fs, AUTOSCOPE_FILENAME);
-  if (!file) return;
   uint8_t buf[AUTOSCOPE_FILE_MAX + 1];   // one more, so an over-long file is refused
-  int len = file.read(buf, sizeof(buf));
-  file.close();
+  int len = (int)stagedLoad(_mesh._fs, AUTOSCOPE_FILENAME, buf, sizeof(buf));   // staged (L23-1)
+  if (len == 0) return;
   AutoScope::decodeFile(buf, len, _as_name, &_as_beacon_mins);   // a bad file leaves no declaration
 }
 
@@ -114,7 +92,7 @@ void Fork::autoScopeLoop() {
 
 bool Fork::autoScopeSave(const char* name, uint16_t mins) {
   if (*name == 0) {
-    if (_mesh._fs->exists(AUTOSCOPE_FILENAME)) _mesh._fs->remove(AUTOSCOPE_FILENAME);
+    stagedErase(_mesh._fs, AUTOSCOPE_FILENAME);
     _as_name[0] = 0;
     _as_beacon_mins = AUTOSCOPE_BEACON_MINS;
     return true;
@@ -122,10 +100,7 @@ bool Fork::autoScopeSave(const char* name, uint16_t mins) {
   uint8_t buf[AUTOSCOPE_FILE_MAX];
   int len = AutoScope::encodeFile(name, mins, buf, sizeof(buf));
   if (len == 0) return false;
-  File file = openWrite(_mesh._fs, AUTOSCOPE_FILENAME);
-  if (!file) return false;
-  bool ok = file.write(buf, len) == (size_t) len;
-  file.close();
+  bool ok = stagedSave(_mesh._fs, AUTOSCOPE_FILENAME, buf, len);
   if (ok) {
     AutoScope::decodeFile(buf, len, _as_name, &_as_beacon_mins);
     _as_interval_end = _as_fire = 0;   // a new declaration or interval starts a new interval

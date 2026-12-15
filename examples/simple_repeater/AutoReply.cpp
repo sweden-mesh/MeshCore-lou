@@ -2,29 +2,11 @@
 
 #include "AutoReply.h"
 #include <helpers/TxtDataHelpers.h>
+#include <helpers/StagedFileArduino.h>
 
 #define AUTOREPLY_CONFIG_FILE   "/autoreply"
 
 #define MAX_PATH_HASHES_SHOWN   8    // keep the reply short, it is airtime
-
-static File openRead(FILESYSTEM* fs, const char* filename) {
-  #if defined(RP2040_PLATFORM)
-    return fs->open(filename, "r");
-  #else
-    return fs->open(filename);
-  #endif
-}
-
-static File openWrite(FILESYSTEM* fs, const char* filename) {
-  #if defined(NRF52_PLATFORM) || defined(STM32_PLATFORM)
-    fs->remove(filename);
-    return fs->open(filename, FILE_O_WRITE);
-  #elif defined(RP2040_PLATFORM)
-    return fs->open(filename, "w");
-  #else
-    return fs->open(filename, "w", true);
-  #endif
-}
 
 AutoReply::AutoReply()
   : _fs(NULL), _enabled(false), _hops(8), _direct_flood(true),
@@ -131,13 +113,9 @@ void AutoReply::describeAfterScopeChange(const char* iata, const char* default_s
 }
 
 void AutoReply::load() {
-  if (!_fs->exists(AUTOREPLY_CONFIG_FILE)) return;
-
-  File file = openRead(_fs, AUTOREPLY_CONFIG_FILE);
-  if (!file) return;
   uint8_t buf[AUTOREPLY_CONFIG_MAX_BYTES];
-  size_t len = file.read(buf, sizeof(buf));
-  file.close();
+  size_t len = stagedLoad(_fs, AUTOREPLY_CONFIG_FILE, buf, sizeof(buf));   // staged (L23-1)
+  if (len == 0) return;
 
   // The byte layout, every version of it, is autoReplyConfigDecode's -- kept in the
   // logic header so the host suite can test it, which this file cannot be.
@@ -155,12 +133,7 @@ void AutoReply::save() {
   static uint8_t buf[AUTOREPLY_CONFIG_MAX_BYTES];
   size_t len = autoReplyConfigEncode(&c, buf, sizeof(buf));
   if (len == 0) return;
-
-  File file = openWrite(_fs, AUTOREPLY_CONFIG_FILE);
-  if (file) {
-    file.write(buf, len);
-    file.close();
-  }
+  stagedSave(_fs, AUTOREPLY_CONFIG_FILE, buf, len);
 }
 
 void AutoReply::toStored(AutoReplyStoredConfig* c) const {

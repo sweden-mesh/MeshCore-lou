@@ -238,6 +238,8 @@ void Fork::describeMqttControl(char* reply) {
           (unsigned)_mqtt_control.counter());
   size_t used = strlen(reply);
   mqttCtrlMeshNote(MQTTCTRL_MESH_ON, _mesh_ok, _mesh_refused, &reply[used], MQTTCTRL_MAX_REPLY - used);
+  used = strlen(reply);
+  snprintf(&reply[used], MQTTCTRL_MAX_REPLY - used, "%s", stagedNote(_mqtt_control.loadedFrom()));
 #ifdef FORK_ANNOUNCE
   if (!announceRegion()) {
     used = strlen(reply);
@@ -258,6 +260,8 @@ void Fork::describeMqttControl(char* reply) {
     size_t used = strlen(reply);
     mqttCtrlMeshNote(_mqtt_control.meshMode(), _mesh_ok, _mesh_refused, &reply[used],
                      MQTTCTRL_MAX_REPLY - used);
+    used = strlen(reply);
+    snprintf(&reply[used], MQTTCTRL_MAX_REPLY - used, "%s", stagedNote(_mqtt_control.loadedFrom()));
     return;
   }
   char ping[64];
@@ -282,6 +286,8 @@ void Fork::describeMqttControl(char* reply) {
                    MQTTCTRL_MAX_REPLY - used);
   used = strlen(reply);
   mqttCtrlRefusalNote(_ctrl_unverified, _ctrl_last_unverified, &reply[used], MQTTCTRL_MAX_REPLY - used);
+  used = strlen(reply);
+  snprintf(&reply[used], MQTTCTRL_MAX_REPLY - used, "%s", stagedNote(_mqtt_control.loadedFrom()));
 #endif
 }
 

@@ -4,6 +4,7 @@
 #include <helpers/OtaAutoLogic.h>
 
 #include <helpers/TxtDataHelpers.h>
+#include <helpers/StagedFileArduino.h>
 
 #define MQTTCTRL_CONFIG_FILE  "/mqttcontrol"
 
@@ -37,7 +38,7 @@ static File openWrite(FILESYSTEM* fs, const char* filename) {
 // neither, so it must never present itself as local. The deny list in
 // MqttControlLogic.h is the independent second guard on the same door.
 MqttControl::MqttControl()
-  : _fs(NULL), _enabled(false), _counter(0), _slot(0), _key_via(MQTTCTRL_KEY_VIA_USB),
+  : _fs(NULL), _enabled(false), _counter(0), _loaded_from(STAGED_NONE), _slot(0), _key_via(MQTTCTRL_KEY_VIA_USB),
     _alive_minutes(0), _boot(0), _mcc3_ready(false),
     _commands(MQTTCTRL_CMD_MAX, MQTTCTRL_CMD_WINDOW_SECS),
     _transmits(MQTTCTRL_TRIGGER_MAX, MQTTCTRL_TRIGGER_WINDOW),
@@ -100,13 +101,10 @@ bool MqttControl::loadTransmitBudgets(MqttCtrlRelayBudget* relay, Mcc3Guests* gu
 }
 
 void MqttControl::load() {
-  if (!_fs->exists(MQTTCTRL_CONFIG_FILE)) return;
-
-  File file = openRead(_fs, MQTTCTRL_CONFIG_FILE);
-  if (!file) return;
+  // Staged (L23-1): the newest whole copy of /mqttcontrol, its .tmp or its .bak.
   uint8_t buf[MQTTCTRL_CONFIG_LEN];
-  size_t len = file.read(buf, sizeof(buf));
-  file.close();
+  size_t len = stagedLoad(_fs, MQTTCTRL_CONFIG_FILE, buf, sizeof(buf), &_loaded_from);
+  if (len == 0) return;
 
   // The byte layout, every version of it, is mqttCtrlConfigDecode's (MqttControlLogic.h).
   MqttCtrlStoredConfig c;
@@ -125,6 +123,8 @@ void MqttControl::load() {
   _relay_guest = c.relay_guest;
   _announce_low = c.announce_low;
   _announce_critical = c.announce_critical;
+  // One save older than the last: a command accepted in the lost save must not run again.
+  if (_loaded_from == STAGED_BACKUP) _counter = stagedRestoredCounter(_counter);
 }
 
 void MqttControl::toStored(MqttCtrlStoredConfig* c) const {
@@ -150,11 +150,7 @@ void MqttControl::save() {
   toStored(&c);
   static uint8_t buf[MQTTCTRL_CONFIG_LEN];
   size_t len = mqttCtrlConfigEncode(&c, buf, sizeof(buf));
-  File file = openWrite(_fs, MQTTCTRL_CONFIG_FILE);
-  if (file) {
-    file.write(buf, len);
-    file.close();
-  }
+  stagedSave(_fs, MQTTCTRL_CONFIG_FILE, buf, len);
 }
 
 #ifdef WITH_MQTT_BRIDGE

@@ -3,6 +3,7 @@
 // flashed image good. The manifest, the signature and the download are the board's
 // (ESP32Board.cpp); the deferred flash itself is MyMesh's, as in the Observer.
 #include "MyMesh.h"
+#include <helpers/StagedFileArduino.h>
 
 #ifdef WITH_MQTT_BRIDGE
 
@@ -47,11 +48,12 @@ static size_t readSettings(FILESYSTEM* fs, const char* filename, uint8_t* buf, s
 // which is read and left as it is, whether or not this build has the command plane.
 void Fork::otaBegin() {
   uint8_t buf[OTA_AUTO_LEGACY_LEN];
-  size_t n = readSettings(_mesh._fs, OTA_SETTINGS_FILE, buf, sizeof(buf));
+  size_t n = stagedLoad(_mesh._fs, OTA_SETTINGS_FILE, buf, sizeof(buf));   // staged (L23-1)
   if (n > 0) {
     otaAutoDecode(buf, n, &_ota_auto, &_ota_check_hours);
   } else {
-    n = readSettings(_mesh._fs, OTA_LEGACY_SETTINGS_FILE, buf, sizeof(buf));
+    // /mqttcontrol is MqttControl's: read it untidy, so a restore from its .bak stays for it to see
+    n = stagedLoad(_mesh._fs, OTA_LEGACY_SETTINGS_FILE, buf, sizeof(buf), NULL, false);
     otaAutoDecodeLegacy(buf, n, &_ota_auto, &_ota_check_hours);
   }
 }
@@ -106,13 +108,9 @@ void Fork::settleArrival() {
 }
 
 void Fork::otaSave() {
-  File file = openWrite(_mesh._fs, OTA_SETTINGS_FILE);
-  if (file) {
-    uint8_t buf[OTA_AUTO_FILE_LEN];
-    otaAutoEncode(buf, _ota_auto, _ota_check_hours);
-    file.write(buf, sizeof(buf));
-    file.close();
-  }
+  uint8_t buf[OTA_AUTO_FILE_LEN];
+  otaAutoEncode(buf, _ota_auto, _ota_check_hours);
+  stagedSave(_mesh._fs, OTA_SETTINGS_FILE, buf, sizeof(buf));
 }
 
 bool Fork::handleOtaCommand(char* command, char* reply) {
