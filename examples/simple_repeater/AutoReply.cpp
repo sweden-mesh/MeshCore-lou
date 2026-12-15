@@ -148,9 +148,11 @@ void AutoReply::load() {
 }
 
 void AutoReply::save() {
-  AutoReplyStoredConfig c;
+  // Static, off the stack (L23-5): a save can run inside the mesh receive path (a console
+  // command over an admin login), and the nRF52 loop task has 4096 bytes. Loop task only.
+  static AutoReplyStoredConfig c;
   toStored(&c);
-  uint8_t buf[AUTOREPLY_CONFIG_MAX_BYTES];
+  static uint8_t buf[AUTOREPLY_CONFIG_MAX_BYTES];
   size_t len = autoReplyConfigEncode(&c, buf, sizeof(buf));
   if (len == 0) return;
 

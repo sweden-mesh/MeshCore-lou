@@ -144,9 +144,11 @@ void MqttControl::toStored(MqttCtrlStoredConfig* c) const {
 }
 
 void MqttControl::save() {
-  MqttCtrlStoredConfig c;
+  // Static, off the stack (L23-5): the counter is saved inside the mesh receive path, before
+  // the command runs, and the nRF52 loop task has 4096 bytes. Loop task only.
+  static MqttCtrlStoredConfig c;
   toStored(&c);
-  uint8_t buf[MQTTCTRL_CONFIG_LEN];
+  static uint8_t buf[MQTTCTRL_CONFIG_LEN];
   size_t len = mqttCtrlConfigEncode(&c, buf, sizeof(buf));
   File file = openWrite(_fs, MQTTCTRL_CONFIG_FILE);
   if (file) {
