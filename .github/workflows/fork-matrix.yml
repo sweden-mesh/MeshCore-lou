@@ -100,6 +100,18 @@ jobs:
         run: |
           pio run -e Heltec_v3_repeater_observer_mqtt
           python3 scripts/check_stack_frames.py .pio/build/Heltec_v3_repeater_observer_mqtt
+      # The call chains (L23-5): GCC 14 on nRF52 writes the call graph the ESP32's GCC 8.4
+      # cannot. The Adafruit loop task has 4096 bytes; the mesh receive path is joined by hand
+      # over its virtual calls, for the mesh road and for a console command over an admin login.
+      - run: python3 scripts/test_check_stack_chain.py
+      - name: Build RAK 4631 asarrc with the call graph and check the chains
+        env:
+          PLATFORMIO_BUILD_FLAGS: -DWITH_AUTO_SCOPE=1 -DWITH_AUTO_REPLY=1 -DWITH_MQTT_COMMAND=1 -fstack-usage -fcallgraph-info=su
+        run: |
+          pio run -e RAK_4631_repeater
+          RECV=loop+mesh::Dispatcher::checkRecv+mesh::Mesh::onRecvPacket
+          python3 scripts/check_stack_chain.py .pio/build/RAK_4631_repeater --entry loop=4096 \
+            --entry "$RECV+MyMesh::onAnonDataRecv=4096" --entry "$RECV+MyMesh::onPeerDataRecv=4096"
 
   build:
     needs: [plan, host-tests]
