@@ -306,7 +306,7 @@ bool Fork::handleAutoReplyCommand(uint32_t sender_timestamp, char* command, char
   if (_auto_reply.enabled() && (memcmp(command, "region default ", 15) == 0 ||
                                 memcmp(command, "region home ", 12) == 0)) {
     _mesh._cli.handleCommand(sender_timestamp, command, reply);
-    char where[AUTOREPLY_MAX_WHERE];
+    static char where[AUTOREPLY_MAX_WHERE];   // off the stack, L23-5; loop task only
     _auto_reply.describeAfterScopeChange(observerIata(), nodeRegion(), where, sizeof(where));
     size_t used = strlen(reply);
     snprintf(&reply[used], AUTOREPLY_MAX_REPLY - used, "; auto-reply %s", where);
