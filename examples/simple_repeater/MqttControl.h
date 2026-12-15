@@ -139,6 +139,7 @@ public:
   void switchOff() { if (_enabled) { _enabled = false; save(); } }
   const char* pubkey() const { return _pubkey; }
   uint8_t keyVia() const { return _key_via; }
+  const AtTable& atTable() const { return _at; }   // lou-23: the alive message carries its results
   uint8_t meshMode() const { return _mesh_mode; }
   // An answer went out over the mesh: `air_ms` is the radio's estimate for its packet.
   void meshAnswered(uint32_t now, uint32_t air_ms) { _mesh_answers.spend(now, air_ms); }
