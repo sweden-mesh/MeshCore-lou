@@ -168,6 +168,8 @@ void Fork::loopAlive() {
   a.region = region;
   a.name = _mesh._prefs.node_name;
   a.battery_mv = board.getBattMilliVolts();
+  a.results = _mqtt_control.atTable().results;
+  a.result_count = _mqtt_control.atTable().result_count;
 
   uint8_t nonce[MCC3_NONCE_LEN];
   _mesh.getRNG()->random(nonce, sizeof(nonce));
