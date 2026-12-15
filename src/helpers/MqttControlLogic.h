@@ -16,6 +16,7 @@
 #include "MQTTReplyFormat.h"          // replyAppendf
 #include "MQTTSlotAuth.h"             // MqttSubState, what the broker said about the plane's topics
 #include "OtaAutoLogic.h"             // the check interval the file carries a default for
+#include "AtLogic.h"                  // `at`: a held command (lou-23, L23-3)
 
 // Pure, dependency-free decisions behind the MQTT control plane. Factored out of
 // examples/simple_repeater/MqttControl.cpp so the envelope split, the replay
@@ -718,10 +719,23 @@ static inline bool mqttCtrlCommandDenied(const char* command, size_t len) {
 static inline bool mqttCtrlMeshClockStep(const char* command, size_t len, uint32_t* epoch);
 static inline MqttCtrlResult mqttCtrlMeshCheckClockStep(uint32_t epoch, uint32_t expiry);
 
-static inline bool mqttCtrlCommandAllowed(const char* command, size_t len, bool auto_reply) {
+// Out of line, one copy (lou-23): `at` calls it again for the command it holds, and every
+// caller inlining it cost about 1 KB each on nRF52.
+inline __attribute__((noinline, noclone)) bool mqttCtrlCommandAllowed(const char* command, size_t len,
+                                                                     bool auto_reply) {
   if (!mqttCtrlCommandCharsOk(command, len)) return false;
   // lou-21: a whole clock step, judged by its own expiry in mqttCtrlAuthorise before this.
   if (mqttCtrlMeshClockStep(command, len, NULL)) return true;
+  // lou-23: `at` itself, and the command it holds judged by these same rules (AtLogic.h).
+  size_t inner = 0;
+  switch (atParse(command, len, NULL, &inner)) {
+    case AT_LIST:
+    case AT_CANCEL: return true;
+    case AT_HOLD:   return !atInnerRefused(command + inner, len - inner) &&
+                           mqttCtrlCommandAllowed(command + inner, len - inner, auto_reply);
+    case AT_BAD:    return false;
+    default:        break;
+  }
   if (mqttCtrlCommandDenied(command, len)) return false;
   if (!auto_reply && (mqttCtrlPrefixWithBoundary(command, len, "trigger") ||
                       mqttCtrlPrefixWithBoundary(command, len, "set autoreply") ||

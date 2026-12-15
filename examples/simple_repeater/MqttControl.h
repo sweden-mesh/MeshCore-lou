@@ -103,6 +103,11 @@ class MqttControl {
   uint32_t _mesh_answered = 0;
   bool _mesh_answered_any = false;
 
+  // `at` (lou-23, L23-3, AtLogic.h): commands held until a stated moment, kept in /at.
+  AtTable _at;
+  void loadAt();
+  void saveAt();
+
   void load();
   void save();
   void toStored(MqttCtrlStoredConfig* c) const;
@@ -121,6 +126,9 @@ public:
                            SlidingBudget* const* replies, uint8_t reply_count);
   bool loadTransmitBudgets(MqttCtrlRelayBudget* relay, Mcc3Guests* guests,
                            SlidingBudget* const* replies, uint8_t reply_count);
+  // Runs or drops the first held command that is due (loop task). True when one ran.
+  bool loopAt(uint32_t now, bool clock_never_set, MqttCommandRunner* runner);
+  bool atHeld() const { return _at.count > 0; }
   bool isEnabled() const { return _enabled; }
   uint32_t counter() const { return _counter; }
   StagedSource loadedFrom() const { return _loaded_from; }

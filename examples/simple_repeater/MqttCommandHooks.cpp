@@ -465,6 +465,13 @@ bool Fork::clockNeverSet(uint32_t now) const {
 #endif
 }
 
+// `at` (lou-23): a held command that is due runs here, on the loop task, as any plane command does.
+void Fork::loopAt() {
+  if (!_mqtt_control.atHeld()) return;
+  const uint32_t now = _mesh.getRTCClock()->getCurrentTime();
+  _mqtt_control.loopAt(now, clockNeverSet(now), &_control_link);
+}
+
 void Fork::debugLine(const char* fmt, ...) {
   if (!_ctrl_debug) return;
   char line[120];
