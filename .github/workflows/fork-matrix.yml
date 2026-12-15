@@ -82,6 +82,25 @@ jobs:
       - run: pip install platformio
       - run: pio test ${{ matrix.envs }}
 
+  # No fork function may put 2 KB or more, or an unbounded frame, on the stack (TODO 20,
+  # L23-2): one Observer build with -fstack-usage, read by scripts/check_stack_frames.py.
+  # Upstream frames over the limit are listed, not failed (scripts/stack-allowlist.txt).
+  stack-frames:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with: { ref: "${{ inputs.observer_ref }}" }
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - run: pip install platformio
+      - run: python3 scripts/test_check_stack_frames.py
+      - name: Build with -fstack-usage and check
+        env:
+          PLATFORMIO_BUILD_FLAGS: -fstack-usage
+        run: |
+          pio run -e Heltec_v3_repeater_observer_mqtt
+          python3 scripts/check_stack_frames.py .pio/build/Heltec_v3_repeater_observer_mqtt
+
   build:
     needs: [plan, host-tests]
     runs-on: ubuntu-latest
@@ -197,7 +216,7 @@ jobs:
           path: report.md
 
   collect:
-    needs: build
+    needs: [build, stack-frames]
     runs-on: ubuntu-latest
     steps:
       - uses: actions/download-artifact@v4
