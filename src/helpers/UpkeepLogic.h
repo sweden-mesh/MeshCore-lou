@@ -2,6 +2,7 @@
 
 #include <stddef.h>
 #include <stdint.h>
+#include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 
@@ -390,4 +391,17 @@ static inline bool upkeepParseNumber(const char* s, uint32_t lo, uint32_t hi, ui
   if (*end != 0 || v < lo || v > hi) return false;
   *out = (uint32_t)v;
   return true;
+}
+
+// `get stack` (L23-2): the least stack the loop task has had free since boot, against its size,
+// so the margin the call-graph check estimates can be read on a real board. Read-only.
+// free_bytes is FreeRTOS's high-water mark in bytes; size 0 means the board has no such task.
+static inline void upkeepStackAnswer(char* out, size_t out_size, uint32_t free_bytes, uint32_t size) {
+  if (size == 0) {
+    snprintf(out, out_size, "Err - no loop task on this board");
+    return;
+  }
+  const uint32_t used = free_bytes < size ? size - free_bytes : 0;
+  snprintf(out, out_size, "> loop: %u of %u B used at most, %u B never touched (%u %%)",
+           (unsigned)used, (unsigned)size, (unsigned)(size - used), (unsigned)(used * 100 / size));
 }

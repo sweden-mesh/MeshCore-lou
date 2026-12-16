@@ -1,0 +1,4 @@
+# Upstream stack frames of 2 KB or more, seen by scripts/check_stack_frames.py.
+# <file name> TAB <function name> TAB <reason>. Measured on Heltec_v3_repeater_observer_mqtt, 2026-12-15.
+ge.c	ge_double_scalarmult_vartime	core MeshCore ed25519 (2336 B); signature check, short call chain
+JWTHelper.cpp	createAuthToken	Observer (2096 B); the broker login token, on the MQTT task (8 KB)

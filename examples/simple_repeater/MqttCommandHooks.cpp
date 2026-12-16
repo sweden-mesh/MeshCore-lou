@@ -238,6 +238,8 @@ void Fork::describeMqttControl(char* reply) {
           (unsigned)_mqtt_control.counter());
   size_t used = strlen(reply);
   mqttCtrlMeshNote(MQTTCTRL_MESH_ON, _mesh_ok, _mesh_refused, &reply[used], MQTTCTRL_MAX_REPLY - used);
+  used = strlen(reply);
+  snprintf(&reply[used], MQTTCTRL_MAX_REPLY - used, "%s", stagedNote(_mqtt_control.loadedFrom()));
 #ifdef FORK_ANNOUNCE
   if (!announceRegion()) {
     used = strlen(reply);
@@ -258,6 +260,8 @@ void Fork::describeMqttControl(char* reply) {
     size_t used = strlen(reply);
     mqttCtrlMeshNote(_mqtt_control.meshMode(), _mesh_ok, _mesh_refused, &reply[used],
                      MQTTCTRL_MAX_REPLY - used);
+    used = strlen(reply);
+    snprintf(&reply[used], MQTTCTRL_MAX_REPLY - used, "%s", stagedNote(_mqtt_control.loadedFrom()));
     return;
   }
   char ping[64];
@@ -282,6 +286,8 @@ void Fork::describeMqttControl(char* reply) {
                    MQTTCTRL_MAX_REPLY - used);
   used = strlen(reply);
   mqttCtrlRefusalNote(_ctrl_unverified, _ctrl_last_unverified, &reply[used], MQTTCTRL_MAX_REPLY - used);
+  used = strlen(reply);
+  snprintf(&reply[used], MQTTCTRL_MAX_REPLY - used, "%s", stagedNote(_mqtt_control.loadedFrom()));
 #endif
 }
 
@@ -737,7 +743,12 @@ void Fork::onMcc3MeshCommand(mesh::Packet* packet, const uint8_t* secret, const 
   mesh::Identity owner;
   const Mcc3Keys* keys = mesh::Utils::fromHex(owner.pub_key, PUB_KEY_SIZE, _mqtt_control.pubkey())
                            ? _mqtt_control.mcc3Keys() : NULL;
-  Mcc3Command cmd;
+  // The command and the reply are static, off the stack (L23-5): this runs inside the mesh
+  // receive path, and on an nRF52 the loop task has 4096 bytes, of which the command, its
+  // counter save and the console's own save through LittleFS took at least 3648. Only the
+  // loop task gets here, and nothing below it receives a packet, so one copy is enough.
+  static Mcc3Command cmd;
+  memset(&cmd, 0, sizeof(cmd));
   MqttCtrlResult result = mcc3MeshOpen(keys, _mesh.self_id.pub_key, _mqtt_control.counter(), data, len,
                                        [](void* ctx, const uint8_t sig[MCC3_SIG_LEN], const uint8_t* msg, size_t n) {
                                          return ((const mesh::Identity*)ctx)->verify(sig, msg, (int)n);
@@ -767,7 +778,7 @@ void Fork::onMcc3MeshCommand(mesh::Packet* packet, const uint8_t* secret, const 
     return;
   }
 
-  char reply[MQTTCTRL_MAX_REPLY];
+  static char reply[MQTTCTRL_MAX_REPLY];
   bool answer = false;
   const bool open = mqttCtrlMeshRoadOpen(FORK_UPLINK, _mqtt_control.meshMode(), _mesh_down_since, millis());
   const uint32_t now = _mesh.getRTCClock()->getCurrentTime();
