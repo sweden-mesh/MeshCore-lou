@@ -226,7 +226,6 @@ void ESP32Board::enterDeepSleep(uint32_t secs) {
   }
 #endif
 #endif
-#endif
 
   // Power off GPS if any
   if (sensors.getLocationProvider() != NULL) {
