@@ -104,3 +104,11 @@ docs/fork-contributing.md
 docs/fork-overview.md
 .github/workflows/upstream.yml
 scripts/upstream-check.sh
+scripts/check_stack_frames.py
+scripts/test_check_stack_frames.py
+scripts/stack-allowlist.txt
+scripts/check_stack_chain.py
+scripts/test_check_stack_chain.py
+src/helpers/StagedFile.h
+src/helpers/StagedFileArduino.h
+test/test_staged_file/test_staged_file.cpp

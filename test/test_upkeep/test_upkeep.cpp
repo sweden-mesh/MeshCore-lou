@@ -402,3 +402,23 @@ int main(int argc, char** argv) {
   ::testing::InitGoogleTest(&argc, argv);
   return RUN_ALL_TESTS();
 }
+
+TEST(UpkeepStack, AnswersUsedAndFree) {
+  char out[96];
+  upkeepStackAnswer(out, sizeof(out), 1232, 4096);
+  EXPECT_STREQ("> loop: 2864 of 4096 B used at most, 1232 B never touched (69 %)", out);
+}
+
+TEST(UpkeepStack, AFullStackReadsAllUsed) {
+  char out[96];
+  upkeepStackAnswer(out, sizeof(out), 0, 4096);
+  EXPECT_STREQ("> loop: 4096 of 4096 B used at most, 0 B never touched (100 %)", out);
+  upkeepStackAnswer(out, sizeof(out), 5000, 4096);   // a mark past the size reads as untouched
+  EXPECT_STREQ("> loop: 0 of 4096 B used at most, 4096 B never touched (0 %)", out);
+}
+
+TEST(UpkeepStack, NoLoopTask) {
+  char out[96];
+  upkeepStackAnswer(out, sizeof(out), 0, 0);
+  EXPECT_STREQ("Err - no loop task on this board", out);
+}
