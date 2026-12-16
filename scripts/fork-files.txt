@@ -112,3 +112,5 @@ scripts/test_check_stack_chain.py
 src/helpers/StagedFile.h
 src/helpers/StagedFileArduino.h
 test/test_staged_file/test_staged_file.cpp
+src/helpers/AtLogic.h
+test/test_at/test_at.cpp
