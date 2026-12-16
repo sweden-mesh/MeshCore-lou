@@ -3,6 +3,7 @@
 
 #include "MyMesh.h"
 #include <helpers/ForkText.h>
+#include <helpers/CrashReport.h>
 
 #ifdef DISPLAY_CLASS
   // The UITask itself is the variant's (target.cpp) from MeshCore 1.19.
@@ -42,6 +43,7 @@ void setup() {
   delay(1000);
 
   board.begin();
+  CrashReport::captureAtBoot();
 
 #ifdef HAS_EXTERNAL_WATCHDOG
   external_watchdog.begin();
