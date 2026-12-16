@@ -471,6 +471,8 @@ struct Mcc3Alive {
   const char* region;
   const char* name;
   uint16_t battery_mv;      // 0: no reading
+  const AtResult* results;  // lou-23: the last `at` runs, newest first; NULL with none
+  uint8_t result_count;
 };
 
 #define MCC3_ALIVE_OLD_SCHEME  0x01    // lou-20 alone set it (its region-keyed topic); reserved, never set
@@ -516,7 +518,19 @@ static inline size_t mcc3BuildAlive(const uint8_t key[MCC3_KEY_LEN], const uint8
   size_t at = 32;
   at += mcc3AlivePutString(p + at, a->version, MCC3_ALIVE_MAX_VERSION, false);
   at += mcc3AlivePutString(p + at, a->region, MCC3_ALIVE_MAX_REGION, true);
-  mcc3AlivePutString(p + at, a->name, MCC3_ALIVE_MAX_NAME, false);
+  at += mcc3AlivePutString(p + at, a->name, MCC3_ALIVE_MAX_NAME, false);
+  // lou-23: a count, then as many of the last `at` runs as fit, newest first: number, time it
+  // ran, the answer cut to the room left (operator 2026-12-15). Older nodes pad with 0: none.
+  uint8_t* count = p + at++;
+  for (uint8_t i = 0; a->results != NULL && i < a->result_count && i < AT_RESULTS_KEPT; i++) {
+    const size_t room = MCC3_ALIVE_PLAIN - at;
+    if (room < 9) break;
+    mqttCtrlMeshPutU32(p + at, a->results[i].id);
+    mqttCtrlMeshPutU32(p + at + 4, a->results[i].ran);
+    const size_t limit = room - 9 < AT_RESULT_TEXT ? room - 9 : AT_RESULT_TEXT;
+    at += 8 + mcc3AlivePutString(p + at + 8, a->results[i].text, limit, false);
+    (*count)++;
+  }
   mcc3Seal(key, nonce, raw, 1 + MCC3_NONCE_LEN, p, MCC3_ALIVE_PLAIN, p);
   return mqttV2B64Encode(raw, sizeof(raw), out, out_size);
 }

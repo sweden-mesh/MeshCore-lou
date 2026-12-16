@@ -1026,6 +1026,44 @@ ever comes. The console has no `rekey`; `set cmd.pubkey` there is unchanged and 
 plane's reach. What `rekey` cannot stop: whoever holds a node's command key can replace it before
 the owner does, and then only a serial visit gets the node back.
 
+## A command that runs later: `at` (lou-23)
+
+`at` holds a command and runs it once the node's clock reaches a stated moment. Use it for a
+change that must take effect on many nodes at the same time, such as a channel or scope
+cut-over. Send each node its own `at` well before the moment, at whatever pace the plane allows.
+
+```
+at <epoch> <command>   hold <command>, run it at <epoch> (Unix seconds)
+at                     list: what is held (counter@epoch), and the last results
+at cancel <counter>    drop the held command that the `at` with that counter held
+```
+
+- **The time is signed.** `at` is part of the signed command text, so nobody can change the
+  moment or the command in transit. The envelope has not changed.
+- **The command is checked twice.** At receipt, the held command must pass the same allow and
+  deny rules as a command sent on its own. When it runs, it is checked again, because a later
+  image can deny it. The counter, expiry and rate limit are spent once, at receipt. On the mesh
+  road, the mesh road's own extra commands (`set wifi.*`, `set cmd on`) cannot be held.
+- **Some commands are never held:**
+  - `trigger` and `advert`, because many nodes transmitting at one moment is the collision this
+    project avoids;
+  - `clock` and `time`, because the moment is read from that clock;
+  - `rekey` and another `at`;
+  - `cmd ping`.
+- **Limits:** at most 4 held, at most 7 days ahead, never in the past. The node refuses an `at`
+  while its clock is not set.
+- **A clock that jumps forward does not run a command early.** While the node stays up, a held
+  command runs only when the clock has reached the moment *and* the node has been up for the
+  whole wait since receipt.
+- **Across a restart:** held commands are kept in `/at`, which is saved in stages
+  ([fork.md](fork.md)). After a restart, the node has no uptime to measure the wait. It runs a
+  command that is less than 1 hour late and drops one that is later; `at` shows the drop.
+- **A command runs once.** It is removed from `/at`, and the file written, before it runs. A
+  power cut at that moment loses the command; it never runs it twice.
+- **The result:** nobody waits for a result when the command runs. The node keeps the last 4
+  results (the counter and the first 40 characters of the answer) for `at` to show. They are
+  in RAM only.
+
 ## Joining the log lines
 
 With `set cmd.debug on`, the relay's lines name the request's own counter beside the forward's

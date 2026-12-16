@@ -135,6 +135,7 @@ struct OpenedAlive {
   uint32_t w[6] = {0};
   uint8_t flags = 0, mesh = 0, via = 0, battery = 0;
   std::string fingerprint, version, region, name;
+  std::vector<std::string> runs;   // lou-23: the at runs' answers, newest first
 };
 
 static OpenedAlive openAlive(const Mcc3Keys& k, const char* payload) {
@@ -155,6 +156,11 @@ static OpenedAlive openAlive(const Mcc3Keys& k, const char* payload) {
   for (int i = 0; i < 3; i++) {
     s[i]->assign((const char*)p + at + 1, p[at]);
     at += 1 + p[at];
+  }
+  const uint8_t runs = p[at++];
+  for (uint8_t i = 0; i < runs; i++) {
+    a.runs.push_back(std::string((const char*)p + at + 9, p[at + 8]));
+    at += 9 + p[at + 8];
   }
   return a;
 }
@@ -437,6 +443,14 @@ TEST(Mcc3Vectors, EveryAliveIsRebuiltAndOpens) {
     Mcc3Alive a = { v.boot, v.sequence, v.uptime, v.clock, v.last_counter, v.interval, v.flags, v.mesh,
                     {0}, v.via, v.version, v.region, v.name_field, v.battery_mv };
     memcpy(a.fingerprint, unhex(v.fingerprint).data(), 4);
+    AtResult runs[AT_RESULTS_KEPT] = {};
+    for (uint8_t i = 0; i < v.runs; i++) {
+      runs[i].id = v.run_id[i];
+      runs[i].ran = v.run_ran[i];
+      snprintf(runs[i].text, sizeof(runs[i].text), "%s", v.run_text[i]);
+    }
+    a.results = runs;
+    a.result_count = v.runs;
     char out[MCC3_ALIVE_B64 + 1];
     size_t n = mcc3BuildAlive(node.alive, unhex(v.nonce).data(), &a, out, sizeof(out));
     EXPECT_EQ(std::string(v.payload), std::string(out, n));
@@ -453,6 +467,8 @@ TEST(Mcc3Vectors, EveryAliveIsRebuiltAndOpens) {
     EXPECT_EQ(v.opened_version, o.version);
     EXPECT_EQ(v.opened_region, o.region);
     EXPECT_EQ(v.opened_name, o.name);
+    ASSERT_EQ((size_t)v.opened_runs, o.runs.size());
+    for (uint8_t i = 0; i < v.opened_runs; i++) EXPECT_EQ(v.opened_run_text[i], o.runs[i]) << (int)i;
   }
   // Bit 4 says the node relays; only the third vector's node does.
   EXPECT_EQ(0, MCC3_ALIVE[0].flags & MCC3_ALIVE_RELAY);

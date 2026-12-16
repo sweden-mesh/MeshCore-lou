@@ -13,12 +13,23 @@ import json
 import pathlib
 import sys
 
-SPEC_TAG = "51a44e4"
-SPEC_SHA256 = "5aa6c8ad70005291b61c60d6ab18873f5f66297e3519efa85b51e0264eb998fc"
+SPEC_TAG = "6f1c8d3"
+SPEC_SHA256 = "d8f95be442d2bb4a477d6ebddc4b3f8af91c1d030b1c5fdaa667b7da760ce26d"
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 SOURCE = ROOT / "test/data/mcc3-vectors.json"
 HEADER = ROOT / "test/test_mqtt_v3/mcc3_vectors.h"
+
+
+def alive_runs(fields, opened):
+    """lou-23: the at runs given to the builder, and the answers the owner reads back."""
+    runs = fields.get("at_results", [])[:4]
+    pad = 4 - len(runs)
+    back = [r["text"] for r in opened.get("at_results", [])]
+    return (str(len(runs)), "{%s}" % ", ".join(["%uu" % r["id"] for r in runs] + ["0u"] * pad),
+            "{%s}" % ", ".join(["%uu" % r["ran"] for r in runs] + ["0u"] * pad),
+            "{%s}" % ", ".join([c_str(r["text"]) for r in runs] + ['""'] * pad),
+            str(len(back)), "{%s}" % ", ".join([c_str(t) for t in back] + ['""'] * (4 - len(back))))
 
 
 def c_str(value):
@@ -60,7 +71,8 @@ def render(d):
         "interval; uint8_t flags, mesh; const char* fingerprint; uint8_t via; const char* version; "
         "const char* region; const char* name_field; const char* opened_version; "
         "const char* opened_region; const char* opened_name; const char* nonce; const char* topic; "
-        "const char* payload; uint16_t battery_mv; };",
+        "const char* payload; uint16_t battery_mv; uint8_t runs; uint32_t run_id[4], run_ran[4]; "
+        "const char* run_text[4]; uint8_t opened_runs; const char* opened_run_text[4]; };",
         "struct Mcc3VecForward { const char* name; uint32_t counter, expiry; uint8_t flags; const char* rid; "
         "const char* target; uint8_t route, path_len; const char* path; const char* path_field; "
         "uint8_t body_len; const char* body; const char* nonce; const char* topic; "
@@ -146,7 +158,7 @@ def render(d):
                          str(f["flags"]), str(f["mesh"]), c_str(f["fingerprint"]), str(f["via"]),
                          c_str(f["version"]), c_str(f["region"]), c_str(f["name"]), c_str(o["version"]),
                          c_str(o["region"]), c_str(o["name"]), c_str(v["nonce"]), c_str(v["topic"]),
-                         c_str(v["payload"]), str(f.get("battery_mv") or 0)))
+                         c_str(v["payload"]), str(f.get("battery_mv") or 0), *alive_runs(f, o)))
     lines.append("};")
 
     lines.append("static const Mcc3VecRefusal MCC3_REFUSALS[] = {")

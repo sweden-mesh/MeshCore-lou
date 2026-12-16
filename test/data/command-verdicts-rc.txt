@@ -125,3 +125,26 @@ allowed|filter
 allowed|filter add type=advert hops>3
 allowed|filter on 1
 denied|filterx
+allowed|at
+allowed|at cancel 17
+allowed|at 1900000000 reboot
+allowed|at 1900000000 set txdelay 0.5
+allowed|at 1900000000 get stats
+allowed|at 1900000000 region save
+denied|at 1900000000 trigger test
+denied|at 1900000000 advert
+denied|at 1900000000 time 1900000000
+denied|at 1900000000 clock sync
+denied|at 1900000000 rekey 00
+denied|at 1900000000 at 1900000001 ver
+denied|at 1900000000 cmd ping
+denied|at 1900000000 set prv.key 00
+denied|at 1900000000 erase
+denied|at 1900000000 set autoreply on
+denied|at 1900000000
+denied|at cancel
+denied|at cancel x
+denied|at x ver
+denied|atx
+denied|at 99999999999 ver
+allowed|AT 1900000000 ver

@@ -835,6 +835,49 @@ TEST(CommandKeyCaller, TheFingerprintIsTheFirstEightHex) {
   EXPECT_STREQ("usb", mqttCtrlKeyViaName(7));
 }
 
+// lou-23 (L23-3): `at` is admitted, and the command it holds is judged by the same rules.
+TEST(MqttControlAt, TheFormsAreAdmittedAndTheHeldCommandIsJudged) {
+  EXPECT_TRUE(allowed("at"));
+  EXPECT_TRUE(allowed("at cancel 1734200000"));
+  EXPECT_TRUE(allowed("at 1737763200 set af 2"));
+  EXPECT_TRUE(allowed("at 1737763200 region default se"));
+  EXPECT_TRUE(allowed("at 1737763200 reboot"));
+  // the deny list reaches through `at`
+  EXPECT_FALSE(allowed("at 1737763200 set prv.key 00"));
+  EXPECT_FALSE(allowed("at 1737763200 erase"));
+  EXPECT_FALSE(allowed("at 1737763200 set cmd off"));
+  EXPECT_FALSE(allowed("at 1737763200 get wifi.pwd"));
+  EXPECT_FALSE(allowed("at 1737763200 set repeat off"));
+  // never held: transmits, the clock, nesting, the key handover, a ping
+  EXPECT_FALSE(allowed("at 1737763200 trigger test"));
+  EXPECT_FALSE(allowed("at 1737763200 advert"));
+  EXPECT_FALSE(allowed("at 1737763200 clock sync"));
+  EXPECT_FALSE(allowed("at 1737763200 time 1737763300"));
+  EXPECT_FALSE(allowed("at 1737763200 at 1737763300 reboot"));
+  EXPECT_FALSE(allowed("at 1737763200 cmd ping"));
+  // nothing the allow list does not know
+  EXPECT_FALSE(allowed("at 1737763200 frobnicate"));
+  EXPECT_FALSE(allowed("at 1737763200 set"));
+  // malformed
+  EXPECT_FALSE(allowed("at "));
+  EXPECT_FALSE(allowed("at soon reboot"));
+  EXPECT_FALSE(allowed("at cancel"));
+}
+
+TEST(MqttControlAt, TheMeshRoadsOwnAllowancesAreNotHeld) {
+  // `set wifi.ssid` passes on the mesh road alone; held, it is judged by the plane's rules.
+  const char* c = "at 1737763200 set wifi.ssid home";
+  EXPECT_FALSE(mqttCtrlMeshCommandAllowed(c, strlen(c), true, true));
+  const char* ok = "at 1737763200 set af 2";
+  EXPECT_TRUE(mqttCtrlMeshCommandAllowed(ok, strlen(ok), true, true));
+}
+
+TEST(MqttControlAt, ATriggerHeldIsRefusedEvenWithoutAutoReply) {
+  EXPECT_FALSE(allowedWithoutAutoReply("at 1737763200 trigger test"));
+  EXPECT_FALSE(allowedWithoutAutoReply("at 1737763200 set autoreply on"));
+  EXPECT_TRUE(allowedWithoutAutoReply("at 1737763200 set af 2"));
+}
+
 int main(int argc, char** argv) {
   ::testing::InitGoogleTest(&argc, argv);
   return RUN_ALL_TESTS();
@@ -1787,6 +1830,14 @@ static const char* const known_commands[] = {
   "set dutycycle 10", "tempradio 869 62.5 8 8", "advert", "alert test", "set advert.interval 1",
   "time 1900000000", "log", "stats-core", "floodscan", "set", "get",
   "filter", "filter add type=advert hops>3", "filter on 1", "filterx",
+  // lou-23: `at`, and the command it holds judged by the same rules
+  "at", "at cancel 17", "at 1900000000 reboot", "at 1900000000 set txdelay 0.5",
+  "at 1900000000 get stats", "at 1900000000 region save", "at 1900000000 trigger test",
+  "at 1900000000 advert", "at 1900000000 time 1900000000", "at 1900000000 clock sync",
+  "at 1900000000 rekey 00", "at 1900000000 at 1900000001 ver", "at 1900000000 cmd ping",
+  "at 1900000000 set prv.key 00", "at 1900000000 erase", "at 1900000000 set autoreply on",
+  "at 1900000000", "at cancel", "at cancel x", "at x ver", "atx",
+  "at 99999999999 ver", "AT 1900000000 ver",
 };
 
 // test/data/command-verdicts.txt is the arrc image's (with auto-reply, as every release
@@ -2721,6 +2772,17 @@ TEST(MeshOnly, TheUplinksRepairsAndItsUpdateAreRefused) {
   EXPECT_FALSE(mqttCtrlNeedsUplink("set mqtt.iata GOT", 17));
   EXPECT_FALSE(mqttCtrlNeedsUplink("set mqtt1", 9));
   EXPECT_FALSE(mqttCtrlNeedsUplink("set mqttx.preset a", 18));
+  // An `at` is judged by what it holds: a held `ota check` needs an uplink, a held `get name` not.
+  const char* held_up[] = { "at 1900000000 ota check", "at 1900000000 OTA CHECK", "at 1900000000 set mqtt1.preset a" };
+  for (const char* c : held_up) {
+    EXPECT_TRUE(mqttCtrlNeedsUplink(c, strlen(c))) << c;
+    EXPECT_FALSE(mqttCtrlMeshCommandAllowed(c, strlen(c), true, false)) << c;
+    EXPECT_TRUE(mqttCtrlMeshCommandAllowed(c, strlen(c), true)) << c;
+  }
+  EXPECT_FALSE(mqttCtrlNeedsUplink("at 1900000000 get name", 22));
+  EXPECT_TRUE(mqttCtrlMeshCommandAllowed("at 1900000000 get name", 22, true, false));
+  EXPECT_FALSE(mqttCtrlNeedsUplink("at 1900000000 ota checkx", 24));
+  EXPECT_FALSE(mqttCtrlNeedsUplink("at", 2));
 }
 
 TEST(MeshOnly, CounterExpiryAndDenyListAreUnchanged) {
