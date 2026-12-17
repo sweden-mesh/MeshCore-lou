@@ -99,14 +99,20 @@ private:
 // The fork's settings files, in one call each. Save runs on the loop task only (its adapter is
 // static, off the stack: a save can run inside the mesh receive path, L23-5). False when the new
 // copy could not be written; the old one is then still in place.
-STAGED_SHARED bool stagedSave(FILESYSTEM* fs, const char* path, const uint8_t* buf, size_t len) {
+// The one adapter for save and erase, both of which can run inside the mesh receive path: its
+// two File objects (about 300 bytes on nRF52) stay off that stack (lou-23 G5 chain check).
+STAGED_SHARED StagedFsArduino* stagedShared(FILESYSTEM* fs) {
   // Built once in static storage by hand: a function-local static object would bring in the
   // C++ runtime's guard and exit handling, about 40 KB of flash on nRF52 (measured).
   alignas(StagedFsArduino) static uint8_t mem[sizeof(StagedFsArduino)];
   static StagedFsArduino* sfs = NULL;
   if (sfs == NULL) sfs = new (mem) StagedFsArduino(fs);
   sfs->use(fs);
-  return stagedWrite(sfs, path, buf, len);
+  return sfs;
+}
+
+STAGED_SHARED bool stagedSave(FILESYSTEM* fs, const char* path, const uint8_t* buf, size_t len) {
+  return stagedWrite(stagedShared(fs), path, buf, len);
 }
 
 // The newest whole copy into buf; its length, 0 when there is none. Boot time only. tidy: see
@@ -121,7 +127,7 @@ STAGED_SHARED size_t stagedLoad(FILESYSTEM* fs, const char* path, uint8_t* buf, 
 }
 
 // Removes the file and both its staging copies, so no .bak brings it back at the next boot.
+// Loop task only, like stagedSave, whose adapter it shares.
 STAGED_SHARED void stagedErase(FILESYSTEM* fs, const char* path) {
-  StagedFsArduino sfs(fs);
-  stagedRemove(&sfs, path);
+  stagedRemove(stagedShared(fs), path);
 }
