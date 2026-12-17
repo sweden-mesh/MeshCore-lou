@@ -755,6 +755,7 @@ static inline bool mqttCtrlCommandAllowed(const char* command, size_t len, bool 
     { "board", true },
     { "memory", true },
     { "clear stats", true },       // resets counters, nothing else
+    { "clear crash", true },       // erases the stored crash dump, nothing else (operator 2026-12-17)
     { "ota check", true },         // reports the available build; flashes nothing
     { "ota update", true },        // one node at a time: never on the broadcast topic
     { "cmd ping", true },     // a ping to the broker and back; nothing on the air
