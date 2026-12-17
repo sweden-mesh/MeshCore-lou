@@ -647,16 +647,17 @@ TEST(SensorReadout, TheLineNeverEndsInHalfAPairAndNeverLeavesItsBuffer) {
 
 // The verbs upstream added in agessaman 70078b0b (L23-4): the reads and the opt-in self-heal
 // switch travel as members of the `get`/`set` families, as every setting outside the deny
-// list does; `clear crash` is no admitted verb, so it stays serial-only until one is added.
+// list does; `clear crash` travels as an exact verb (operator 2026-12-17), and a bare `clear` or
+// anything after `clear crash` does not.
 TEST(MqttControlAllowlist, UpstreamCrashStacksAndSelfHealVerbsL23) {
   for (const char* c : { "get crash", "get mqtt.stacks", "get mqtt.selfheal",
-                         "set mqtt.selfheal on", "set mqtt.selfheal off" }) {
+                         "set mqtt.selfheal on", "set mqtt.selfheal off", "clear crash" }) {
     EXPECT_TRUE(mqttCtrlCommandAllowed(c, strlen(c), true)) << c;
     EXPECT_TRUE(mqttCtrlCommandAllowed(c, strlen(c), false)) << c;
     EXPECT_FALSE(mqttCtrlCommandDenied(c, strlen(c))) << c;
     EXPECT_FALSE(mqttCtrlIsTransmitCommand(c, strlen(c))) << c;
   }
-  for (const char* c : { "clear crash", "clear" }) {
+  for (const char* c : { "clear", "clear crashx", "clear crash now" }) {
     EXPECT_FALSE(mqttCtrlCommandAllowed(c, strlen(c), true)) << c;
     EXPECT_FALSE(mqttCtrlCommandAllowed(c, strlen(c), false)) << c;
   }
