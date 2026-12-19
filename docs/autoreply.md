@@ -378,6 +378,9 @@ The requester side of a private request is the same control plane:
 the key names the *target*; the node's own key goes into the packet by construction. See
 [A private request](#a-private-request).
 
+The Wio-E5 mini's `asar` image has neither trigger, for want of flash (`NO_FORK_TRIGGER`); it
+answers both kinds of test as every other image does.
+
 #### Answer a private request
 
 - `get autoreply.private`

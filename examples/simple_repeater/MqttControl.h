@@ -104,9 +104,12 @@ class MqttControl {
   bool _mesh_answered_any = false;
 
   // `at` (lou-23, L23-3, AtLogic.h): commands held until a stated moment, kept in /at.
+  // NO_FORK_AT leaves it out of a board whose flash it does not fit.
+#ifndef NO_FORK_AT
   AtTable _at;
   void loadAt();
   void saveAt();
+#endif
 
   void load();
   void save();
@@ -126,9 +129,12 @@ public:
                            SlidingBudget* const* replies, uint8_t reply_count);
   bool loadTransmitBudgets(MqttCtrlRelayBudget* relay, Mcc3Guests* guests,
                            SlidingBudget* const* replies, uint8_t reply_count);
+#ifndef NO_FORK_AT
   // Runs or drops the first held command that is due (loop task). True when one ran.
   bool loopAt(uint32_t now, bool clock_never_set, MqttCommandRunner* runner);
   bool atHeld() const { return _at.count > 0; }
+  const AtTable& atTable() const { return _at; }   // lou-23: the alive message carries its results
+#endif
   bool isEnabled() const { return _enabled; }
   uint32_t counter() const { return _counter; }
   StagedSource loadedFrom() const { return _loaded_from; }
@@ -139,7 +145,6 @@ public:
   void switchOff() { if (_enabled) { _enabled = false; save(); } }
   const char* pubkey() const { return _pubkey; }
   uint8_t keyVia() const { return _key_via; }
-  const AtTable& atTable() const { return _at; }   // lou-23: the alive message carries its results
   uint8_t meshMode() const { return _mesh_mode; }
   // An answer went out over the mesh: `air_ms` is the radio's estimate for its packet.
   void meshAnswered(uint32_t now, uint32_t air_ms) { _mesh_answers.spend(now, air_ms); }

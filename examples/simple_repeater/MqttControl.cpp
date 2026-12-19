@@ -64,7 +64,9 @@ MqttControl::MqttControl()
 void MqttControl::begin(FILESYSTEM* fs) {
   _fs = fs;
   load();
+#ifndef NO_FORK_AT
   loadAt();
+#endif
   // Alive messages and announces are ordered by (boot, sequence), so the boot counter moves
   // before any can go out; one from an earlier boot then reads as older whatever its
   // sequence. An announce's nonce is the pair, so it must never come twice.
@@ -128,6 +130,7 @@ void MqttControl::load() {
   if (_loaded_from == STAGED_BACKUP) _counter = stagedRestoredCounter(_counter);
 }
 
+#ifndef NO_FORK_AT
 #define AT_FILE "/at"
 
 void MqttControl::loadAt() {
@@ -173,6 +176,7 @@ bool MqttControl::loopAt(uint32_t now, bool clock_never_set, MqttCommandRunner* 
   atRecord(&_at, e.id, now, reply[0] ? reply : "OK");
   return true;
 }
+#endif
 
 void MqttControl::toStored(MqttCtrlStoredConfig* c) const {
   c->enabled = _enabled;
@@ -348,6 +352,7 @@ MqttCtrlResult MqttControl::execute(const MqttCtrlEnvelope& env, bool mesh,
   char command[MQTTCTRL_MAX_COMMAND + 1];
   memcpy(command, env.command, env.command_len);
   command[env.command_len] = 0;
+#ifndef NO_FORK_AT
   // `at` never reaches the console: it holds, lists or cancels here (AtLogic.h). Its inner
   // command was judged by the allow and deny rules in the authorise step above.
   uint32_t at_number = 0;
@@ -380,6 +385,7 @@ MqttCtrlResult MqttControl::execute(const MqttCtrlEnvelope& env, bool mesh,
     default:
       break;
   }
+#endif
   // `rekey` never reaches the console: only a command the key in use signed gets here.
   if (mqttCtrlIsRekey(command, env.command_len)) {
     char hex[PUB_KEY_SIZE * 2 + 1];

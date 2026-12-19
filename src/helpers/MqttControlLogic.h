@@ -727,6 +727,8 @@ inline __attribute__((noinline, noclone)) bool mqttCtrlCommandAllowed(const char
   // lou-21: a whole clock step, judged by its own expiry in mqttCtrlAuthorise before this.
   if (mqttCtrlMeshClockStep(command, len, NULL)) return true;
   // lou-23: `at` itself, and the command it holds judged by these same rules (AtLogic.h).
+  // An image built with NO_FORK_AT has no `at`, and refuses it as any verb it does not know.
+#ifndef NO_FORK_AT
   size_t inner = 0;
   switch (atParse(command, len, NULL, &inner)) {
     case AT_LIST:
@@ -736,6 +738,7 @@ inline __attribute__((noinline, noclone)) bool mqttCtrlCommandAllowed(const char
     case AT_BAD:    return false;
     default:        break;
   }
+#endif
   if (mqttCtrlCommandDenied(command, len)) return false;
   if (!auto_reply && (mqttCtrlPrefixWithBoundary(command, len, "trigger") ||
                       mqttCtrlPrefixWithBoundary(command, len, "set autoreply") ||
@@ -1077,8 +1080,10 @@ static inline bool mqttCtrlMeshAllowance(const char* command, size_t len) {
 // Refused as not-allowed, as a trigger is on an image without auto-reply, rather than left to
 // the CLI to answer "unknown". An `at` is judged by the command it holds (operator 2026-12-15).
 static inline bool mqttCtrlNeedsUplink(const char* command, size_t len) {
+#ifndef NO_FORK_AT
   size_t inner = 0;
   if (atParse(command, len, NULL, &inner) == AT_HOLD) return mqttCtrlNeedsUplink(command + inner, len - inner);
+#endif
   const size_t hlen = strlen("set mqtt");
   if (len > hlen + 1 && strncasecmp(command, "set mqtt", hlen) == 0 &&
       command[hlen] >= '0' && command[hlen] <= '9' && command[hlen + 1] == '.') return true;

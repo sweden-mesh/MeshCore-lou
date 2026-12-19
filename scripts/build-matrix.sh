@@ -147,6 +147,13 @@ NO_MESH_CLOCK="${NO_MESH_CLOCK-wio-e5-mini_repeater-rc RAK_3x72_repeater-asar RA
 NO_RETX="${NO_RETX-wio-e5-mini_repeater-rc RAK_3x72_repeater-asar RAK_3x72_repeater-asrc Tiny_Relay_repeater-asar Tiny_Relay_repeater-asrc wio-e5_repeater-asar wio-e5_repeater-asrc wio-e5-mini_repeater-asar wio-e5-mini_repeater-asrc}"
 # ... and the forwarding filter (L21-I4), built with NO_FORK_FILTER: 3 040 B over with it.
 NO_FILTER="${NO_FILTER-wio-e5-mini_repeater-rc RAK_3x72_repeater-asar RAK_3x72_repeater-asrc Tiny_Relay_repeater-asar Tiny_Relay_repeater-asrc wio-e5_repeater-asar wio-e5_repeater-asrc wio-e5-mini_repeater-asar wio-e5-mini_repeater-asrc}"
+# Images `at` (lou-23, L23-3) does not fit, built with NO_FORK_AT: the asrc images were 1 408 B
+# (RAK3x72, Tiny Relay) and 1 472 B (Wio-E5) over with it; without it 1 764 B are free.
+NO_AT="${NO_AT-RAK_3x72_repeater-asrc Tiny_Relay_repeater-asrc wio-e5_repeater-asrc}"
+# Images the triggers (`trigger test`, `trigger private`) do not fit, built with NO_FORK_TRIGGER:
+# the Wio-E5 mini's asar was 1 296 B over with them on lou-23 (staged writes, L23-1); 896 B free
+# without. It still answers every test.
+NO_TRIGGER="${NO_TRIGGER-wio-e5-mini_repeater-asar}"
 
 for combo in $COMBOS; do
   flags_for "$combo" >/dev/null || { echo "not a combination for $BASE: '$combo'" >&2; exit 2; }
@@ -187,6 +194,8 @@ for combo in $COMBOS; do
     case " $NO_MESH_CLOCK " in *" $variant "*) extra="$extra -DNO_FORK_MESH_CLOCK=1" ;; esac
     case " $NO_RETX " in *" $variant "*) extra="$extra -DNO_FORK_RETX=1" ;; esac
     case " $NO_FILTER " in *" $variant "*) extra="$extra -DNO_FORK_FILTER=1" ;; esac
+    case " $NO_AT " in *" $variant "*) extra="$extra -DNO_FORK_AT=1" ;; esac
+    case " $NO_TRIGGER " in *" $variant "*) extra="$extra -DNO_FORK_TRIGGER=1" ;; esac
     if [ $DRY -eq 1 ]; then
       if [ "$KIND" = companion ]; then
         echo "$env $combo flags='$flags$extra' version=$BASE_VERSION-$REV variant=$variant"
