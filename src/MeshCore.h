@@ -84,6 +84,8 @@ public:
   }
   // True where a manifest fetch beside the running MQTT sessions would not fit the heap.
   virtual bool otaNeedsUpdateMode() { return false; }
+  // True while the running image waits to prove itself: a reboot then rolls it back.
+  virtual bool otaImagePending() { return false; }
 
   // Power management interface (boards with power management override these)
   virtual bool isPwrMgtInitialised() const { return false; }

@@ -32,3 +32,61 @@ TEST(OtaUpdateMode, TheHeapGoesIntoTheReplyWhenItFitsWhole) {
   otaHeapAppend(NULL, 160, 1, 1);
   otaHeapAppend(reply, 0, 1, 1);
 }
+
+TEST(OtaUpdateMode, RefusedFromAnImageStillPending) {
+  EXPECT_NE(nullptr, otaUpdateModeRefusal(true));      // the reboot would roll it back
+  EXPECT_EQ(0, strncmp("ERR: ", otaUpdateModeRefusal(true), 5));
+  EXPECT_EQ(nullptr, otaUpdateModeRefusal(false));     // valid, or flashed by cable
+}
+
+static OtaUmTrigger garbage(uint8_t fill) {
+  OtaUmTrigger t;
+  memset(&t, fill, sizeof(t));
+  return t;
+}
+
+TEST(OtaUpdateMode, TheTriggerIsTakenOnceAfterASoftwareRestart) {
+  OtaUmTrigger t = otaUmTriggerArm(garbage(0xA7), 2);
+  EXPECT_EQ(1, t.counter);                              // after a power-on the count starts at 1
+  uint8_t channel = 0xFF, counter = 0;
+  EXPECT_TRUE(otaUmTriggerTake(&t, true, &channel, &counter));
+  EXPECT_EQ(2, channel);
+  EXPECT_EQ(1, counter);
+  EXPECT_FALSE(otaUmTriggerTake(&t, true, &channel, &counter));   // spent: the next boot is normal
+  EXPECT_EQ(OTA_UM_TRIGGER_SPENT, t.magic);
+}
+
+TEST(OtaUpdateMode, OnlyASoftwareRestartEntersAndTheTriggerIsSpentAnyway) {
+  OtaUmTrigger t = otaUmTriggerArm(garbage(0), 1);
+  EXPECT_FALSE(otaUmTriggerTake(&t, false, NULL, NULL));          // panic or watchdog: normal boot
+  EXPECT_FALSE(otaUmTriggerTake(&t, true, NULL, NULL));           // and it does not wait for later
+}
+
+TEST(OtaUpdateMode, APowerCutLeavesGarbageThatBootsNormally) {
+  for (int fill = 0; fill < 256; fill++) {
+    OtaUmTrigger t = garbage((uint8_t)fill);
+    EXPECT_FALSE(otaUmTriggerTake(&t, true, NULL, NULL)) << fill;
+    EXPECT_EQ(0u, t.magic);                                       // and is wiped
+  }
+  OtaUmTrigger t = otaUmTriggerArm(garbage(0), 1);
+  t.channel ^= 1;                                                 // one bit off
+  EXPECT_FALSE(otaUmTriggerTake(&t, true, NULL, NULL));
+  t = otaUmTriggerArm(garbage(0), 1);
+  t.counter = 0;
+  t.check = otaUmTriggerCheck(t.magic, t.channel, t.counter);
+  EXPECT_FALSE(otaUmTriggerTake(&t, true, NULL, NULL));
+  EXPECT_FALSE(otaUmTriggerTake(NULL, true, NULL, NULL));
+}
+
+TEST(OtaUpdateMode, RequestsAreNumberedWhilePowerHolds) {
+  OtaUmTrigger t = otaUmTriggerArm(garbage(0x5C), 0);
+  ASSERT_TRUE(otaUmTriggerTake(&t, true, NULL, NULL));
+  t = otaUmTriggerArm(t, 0);                            // the spent record still counts
+  uint8_t counter = 0;
+  ASSERT_TRUE(otaUmTriggerTake(&t, true, NULL, &counter));
+  EXPECT_EQ(2, counter);
+  t.counter = 0xFF;
+  t.check = otaUmTriggerCheck(t.magic, t.channel, t.counter);
+  EXPECT_EQ(1, otaUmTriggerArm(t, 0).counter);          // wraps past zero
+  EXPECT_EQ(0, otaUmTriggerArm(t, OTA_UM_CHANNEL_MAX + 1).channel);   // an unknown channel: the native one
+}

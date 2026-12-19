@@ -1310,10 +1310,6 @@ void MyMesh::prepareBridgeStart(MQTTBridge* b, bool restart) {
   (void)restart;
 #endif
 }
-
-bool MyMesh::flashFromManifest(char* reply) {
-  return _cli.getBoard()->otaFromManifest(ota_resolve_base(_ota_update_channel), getFirmwareVer(), false, reply);
-}
 #endif
 
 void MyMesh::begin(FILESYSTEM *fs) {
@@ -1321,6 +1317,14 @@ void MyMesh::begin(FILESYSTEM *fs) {
   _fs = fs;
   // load persisted prefs
   _cli.loadPrefs(_fs);
+#if defined(WITH_MQTT_BRIDGE) && defined(ESP_PLATFORM) && defined(OTA_MANIFEST_BASE)
+  {
+    uint8_t channel, counter;
+    if (board.otaUpdateModeTake(&channel, &counter)) {
+      Serial.printf("OTA: update mode #%u (channel %s)\n", counter, ota_channel_name(channel));
+    }
+  }
+#endif
 
 #ifdef SIM_WIFI_SSID
   // Emulator builds (Wokwi) boot with fresh NVS every run. Seed WiFi so the
@@ -1921,8 +1925,9 @@ void MyMesh::loop() {
 #if defined(WITH_MQTT_BRIDGE) && defined(OTA_MANIFEST_BASE)
   if (_ota_update_at && millisHasNowPassed(_ota_update_at)) { // deferred `ota update`
     _ota_update_at = 0;                                       // clear timer
-    // Strict: a stopped bridge whose last stop timed out also blocks the flash.
-    _bridge_ctl.runOta(*this, bridge, true);
+    // The download runs in update mode, with neither MQTT session nor the mesh beside it.
+    drainOutbound(decltype(_bridge_ctl)::OTA_TX_DRAIN_TIMEOUT_MS);
+    board.otaRebootIntoUpdateMode(_ota_update_channel);
   }
 #endif
 

@@ -172,6 +172,11 @@ public:
   // current_ver must have static lifetime, like FIRMWARE_VERSION.
   void otaCheck(uint8_t channel, const char* current_ver, char reply[]) override;
   bool otaNeedsUpdateMode() override;
+  bool otaImagePending() override;
+  // Update mode (OtaUpdateMode.h): the request arms the RTC trigger and restarts; the boot
+  // takes it, spent whatever it says, before anything else reads it.
+  void otaRebootIntoUpdateMode(uint8_t channel);
+  bool otaUpdateModeTake(uint8_t* channel, uint8_t* counter);
   // Heavy body (TLS + JSON / HTTPUpdate). Runs in a dedicated large-stack task
   // spawned by otaFromManifest() — public only so that task entry point can call
   // it; not meant to be invoked directly.

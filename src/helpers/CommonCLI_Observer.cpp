@@ -13,6 +13,7 @@
 #include <Arduino.h>
 #include "CommonCLI.h"
 #include "OtaChannel.h"
+#include "OtaUpdateMode.h"
 #include "TxtDataHelpers.h"
 #include "AlertReporter.h"  // for alertReporterBannedChannelMatch[Hex]()
 #include "MQTTObserverValidation.h"  // pure input validators (host-testable)
@@ -1392,11 +1393,14 @@ bool CommonCLI::handleObserverCommand(uint32_t sender_timestamp, char* command, 
       } else {
         _board->otaCheck(_prefs->ota_channel, _callbacks->getFirmwareVer(), reply);
       }
+    } else if (const char* refusal = otaUpdateModeRefusal(_board->otaImagePending())) {
+      strcpy(reply, refusal);
     } else if (_board->otaNeedsUpdateMode()) {
-      // No pre-check: its TLS fetch does not fit beside the MQTT sessions. The deferred
-      // update reads the manifest once they are down and says what it found.
+      // No pre-check: its TLS fetch does not fit beside the MQTT sessions. Update mode
+      // reads the manifest with them down and takes only a newer build.
       if (_callbacks->beginDeferredOtaUpdate()) {
-        strcpy(reply, "Checking with MQTT down; reboots if an update is taken. Check 'ver' after.");
+        strcpy(reply, "Rebooting into update mode: it checks the channel and flashes a newer build. "
+                      "Check 'get ota' and 'ver' after.");
       } else {
         strcpy(reply, "ERR: online OTA not available");
       }
@@ -1429,7 +1433,8 @@ bool CommonCLI::handleObserverCommand(uint32_t sender_timestamp, char* command, 
         // blocks the loop and reboots (the app loop runs it shortly).
         if (_callbacks->beginDeferredOtaUpdate()) {
           if (target[0]) {
-            snprintf(reply, 160, "Updating to %s; reboots when done (~30s offline). Check 'ver' after.", target);
+            snprintf(reply, 160, "Updating to %s: rebooting into update mode (~1 min offline). "
+                     "Check 'get ota' and 'ver' after.", target);
           } else {
             strcpy(reply, "Beginning update... (node will reboot if successful)");
           }

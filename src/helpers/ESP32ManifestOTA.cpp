@@ -29,6 +29,7 @@
 #include <esp_ota_ops.h>
 #include <esp_image_format.h>
 #include <esp_heap_caps.h>
+#include <esp_attr.h>
 #include "OtaChannel.h"
 #include "OtaCheckPolicy.h"
 #include "OtaUpdateMode.h"
@@ -77,6 +78,28 @@ static void ota_heapNote(const char* before) {
 
 static void ota_heapAppend(char* reply) {
   otaHeapAppend(reply, 160, ota_heap.free_heap, ota_heap.largest);
+}
+
+// The update-mode trigger: survives esp_restart(), garbage after a power cut, which
+// otaUmTriggerTake() rejects.
+static RTC_NOINIT_ATTR OtaUmTrigger ota_um_trigger;
+
+bool ESP32Board::otaImagePending() {
+  const esp_partition_t* running = esp_ota_get_running_partition();
+  esp_ota_img_states_t state;
+  return running && esp_ota_get_state_partition(running, &state) == ESP_OK &&
+         state == ESP_OTA_IMG_PENDING_VERIFY;
+}
+
+void ESP32Board::otaRebootIntoUpdateMode(uint8_t channel) {
+  ota_um_trigger = otaUmTriggerArm(ota_um_trigger, channel);
+  Serial.printf("OTA: rebooting into update mode #%u\n", ota_um_trigger.counter);
+  Serial.flush();
+  esp_restart();
+}
+
+bool ESP32Board::otaUpdateModeTake(uint8_t* channel, uint8_t* counter) {
+  return otaUmTriggerTake(&ota_um_trigger, esp_reset_reason() == ESP_RST_SW, channel, counter);
 }
 
 // Slots that hold a TLS session or keep trying for one.
@@ -622,6 +645,9 @@ bool ESP32Board::otaFromManifest(const char* manifest_base, const char* current_
   return false;
 }
 bool ESP32Board::otaNeedsUpdateMode() { return false; }
+bool ESP32Board::otaImagePending() { return false; }
+void ESP32Board::otaRebootIntoUpdateMode(uint8_t) { esp_restart(); }
+bool ESP32Board::otaUpdateModeTake(uint8_t*, uint8_t*) { return false; }
 #endif  // WITH_MQTT_BRIDGE
 
 #endif  // ESP_PLATFORM
