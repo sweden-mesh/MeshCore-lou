@@ -133,3 +133,106 @@ static inline void otaHeapAppend(char* reply, size_t size, uint32_t free_heap, u
   size_t have = strnlen(reply, size);
   if (have + (size_t)n < size) memcpy(reply + have, note, (size_t)n + 1);
 }
+
+// ---- The result: one NVS record, written before every reboot out of update mode ------------
+#define OTA_UM_DETAIL_LEN 80
+
+struct OtaUmResult {
+  uint8_t outcome;
+  uint8_t step;
+  uint8_t counter;
+  uint32_t largest_block;   // largest free internal block at the last heap note, bytes
+  uint32_t free_heap;       // free internal heap then, bytes
+  uint32_t elapsed_ms;      // from the update-mode boot to the result
+  char tried[OTA_UM_TRIED_LEN];     // the version on offer, once the manifest was read
+  char detail[OTA_UM_DETAIL_LEN];   // the reply the fetch ended with
+};
+
+#define OTA_UM_RESULT_VER 1
+#define OTA_UM_RESULT_LEN (4 + 12 + OTA_UM_TRIED_LEN + OTA_UM_DETAIL_LEN + 1)
+
+static inline void otaUmPut32(uint8_t* p, uint32_t v) {
+  p[0] = (uint8_t)v; p[1] = (uint8_t)(v >> 8); p[2] = (uint8_t)(v >> 16); p[3] = (uint8_t)(v >> 24);
+}
+
+static inline uint32_t otaUmGet32(const uint8_t* p) {
+  return (uint32_t)p[0] | (uint32_t)p[1] << 8 | (uint32_t)p[2] << 16 | (uint32_t)p[3] << 24;
+}
+
+static inline uint8_t otaUmSum(const uint8_t* buf, size_t len) {
+  uint8_t s = 0xA5;
+  for (size_t i = 0; i < len; i++) s = (uint8_t)((s << 1 | s >> 7) ^ buf[i]);
+  return s;
+}
+
+static inline void otaUmResultEncode(const OtaUmResult& r, uint8_t buf[OTA_UM_RESULT_LEN]) {
+  memset(buf, 0, OTA_UM_RESULT_LEN);
+  buf[0] = OTA_UM_RESULT_VER;
+  buf[1] = r.outcome;
+  buf[2] = r.step;
+  buf[3] = r.counter;
+  otaUmPut32(buf + 4, r.largest_block);
+  otaUmPut32(buf + 8, r.free_heap);
+  otaUmPut32(buf + 12, r.elapsed_ms);
+  memcpy(buf + 16, r.tried, strnlen(r.tried, OTA_UM_TRIED_LEN - 1));
+  memcpy(buf + 16 + OTA_UM_TRIED_LEN, r.detail, strnlen(r.detail, OTA_UM_DETAIL_LEN - 1));
+  buf[OTA_UM_RESULT_LEN - 1] = otaUmSum(buf, OTA_UM_RESULT_LEN - 1);
+}
+
+static inline bool otaUmResultDecode(const uint8_t* buf, size_t len, OtaUmResult* r) {
+  if (buf == NULL || r == NULL || len != OTA_UM_RESULT_LEN || buf[0] != OTA_UM_RESULT_VER ||
+      buf[OTA_UM_RESULT_LEN - 1] != otaUmSum(buf, OTA_UM_RESULT_LEN - 1) ||
+      buf[1] < OTA_UM_WRITTEN || buf[1] > OTA_UM_DEADLINE || buf[2] >= OTA_UM_STEP_COUNT) {
+    return false;
+  }
+  r->outcome = buf[1];
+  r->step = buf[2];
+  r->counter = buf[3];
+  r->largest_block = otaUmGet32(buf + 4);
+  r->free_heap = otaUmGet32(buf + 8);
+  r->elapsed_ms = otaUmGet32(buf + 12);
+  memcpy(r->tried, buf + 16, OTA_UM_TRIED_LEN);
+  r->tried[OTA_UM_TRIED_LEN - 1] = 0;
+  memcpy(r->detail, buf + 16 + OTA_UM_TRIED_LEN, OTA_UM_DETAIL_LEN);
+  r->detail[OTA_UM_DETAIL_LEN - 1] = 0;
+  return true;
+}
+
+// A failure waits for its owner: the automatic update does not enter update mode again until
+// the result has been read (`get ota`), so a broken release cannot become a reboot a day.
+static inline bool otaUmResultHoldsAuto(const OtaUmResult& r) {
+  return r.outcome == OTA_UM_FAILED || r.outcome == OTA_UM_DEADLINE;
+}
+
+// The same build when the trailing commit hashes agree (7 or 8 hex, as the names carry them).
+static inline bool otaUmSameBuild(const char* running, const char* tried) {
+  if (running == NULL || tried == NULL) return false;
+  const char* a = strrchr(running, '-');
+  const char* b = strrchr(tried, '-');
+  if (a == NULL || b == NULL) return false;
+  a++; b++;
+  size_t la = strlen(a), lb = strlen(b);
+  size_t m = la < lb ? la : lb;
+  return m >= 7 && strncmp(a, b, m) == 0;
+}
+
+// The owner's line, without the "> " a reply adds. running is this image's version: a written
+// image that is not the one running came back by rollback.
+static inline int otaUmResultFormat(const OtaUmResult& r, const char* running, char* buf, size_t len) {
+  if (buf == NULL || len == 0) return 0;
+  const unsigned secs = (unsigned)(r.elapsed_ms / 1000);
+  switch (r.outcome) {
+    case OTA_UM_WRITTEN:
+      return snprintf(buf, len, "update mode #%u: %s written and verified in %u s%s", r.counter,
+                      r.tried, secs, otaUmSameBuild(running, r.tried) ? "" : ", then rolled back");
+    case OTA_UM_CURRENT:
+      return snprintf(buf, len, "update mode #%u: nothing taken, %s (%u s)", r.counter, r.detail, secs);
+    case OTA_UM_DEADLINE:
+      return snprintf(buf, len, "update mode #%u: deadline %u s reached at %s, largest block %lu B",
+                      r.counter, (unsigned)(OTA_UM_DEADLINE_MS / 1000), otaUmStepName(r.step),
+                      (unsigned long)r.largest_block);
+    default:
+      return snprintf(buf, len, "update mode #%u: failed at %s after %u s: %s", r.counter,
+                      otaUmStepName(r.step), secs, r.detail);
+  }
+}

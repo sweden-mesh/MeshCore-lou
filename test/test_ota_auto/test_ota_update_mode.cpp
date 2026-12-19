@@ -110,3 +110,102 @@ TEST(OtaUpdateMode, NothingToTakeIsNotAFailure) {
   EXPECT_STREQ("the download", otaUmStepName(OTA_UM_STEP_DOWNLOAD));
   EXPECT_STREQ("?", otaUmStepName(OTA_UM_STEP_COUNT));
 }
+
+static OtaUmResult sample(uint8_t outcome) {
+  OtaUmResult r = {};
+  r.outcome = outcome;
+  r.step = OTA_UM_STEP_MANIFEST;
+  r.counter = 3;
+  r.largest_block = 16372;
+  r.free_heap = 41200;
+  r.elapsed_ms = 12345;
+  strcpy(r.tried, "esp32s3-v1.19.0-lou-23rc2-asarrc-1a2b3c4d");
+  strcpy(r.detail, "ERR: manifest HTTP -1, largest block 16372 B of 41200 B free");
+  return r;
+}
+
+TEST(OtaUpdateMode, TheResultSurvivesItsRecord) {
+  uint8_t buf[OTA_UM_RESULT_LEN];
+  const OtaUmResult in = sample(OTA_UM_FAILED);
+  otaUmResultEncode(in, buf);
+  OtaUmResult out;
+  ASSERT_TRUE(otaUmResultDecode(buf, sizeof(buf), &out));
+  EXPECT_EQ(in.outcome, out.outcome);
+  EXPECT_EQ(in.step, out.step);
+  EXPECT_EQ(in.counter, out.counter);
+  EXPECT_EQ(in.largest_block, out.largest_block);
+  EXPECT_EQ(in.free_heap, out.free_heap);
+  EXPECT_EQ(in.elapsed_ms, out.elapsed_ms);
+  EXPECT_STREQ(in.tried, out.tried);
+  EXPECT_STREQ(in.detail, out.detail);
+}
+
+TEST(OtaUpdateMode, ADamagedOrForeignRecordIsNoResult) {
+  uint8_t buf[OTA_UM_RESULT_LEN];
+  otaUmResultEncode(sample(OTA_UM_FAILED), buf);
+  OtaUmResult out;
+  for (size_t i = 0; i < sizeof(buf); i++) {            // every byte matters
+    buf[i] ^= 0x10;
+    EXPECT_FALSE(otaUmResultDecode(buf, sizeof(buf), &out)) << i;
+    buf[i] ^= 0x10;
+  }
+  EXPECT_FALSE(otaUmResultDecode(buf, sizeof(buf) - 1, &out));    // another layout
+  EXPECT_FALSE(otaUmResultDecode(NULL, sizeof(buf), &out));
+  EXPECT_FALSE(otaUmResultDecode(buf, sizeof(buf), NULL));
+  uint8_t zero[OTA_UM_RESULT_LEN] = {};
+  EXPECT_FALSE(otaUmResultDecode(zero, sizeof(zero), &out));
+  OtaUmResult bad = sample(OTA_UM_DEADLINE + 1);         // an outcome this image does not know
+  otaUmResultEncode(bad, buf);
+  EXPECT_FALSE(otaUmResultDecode(buf, sizeof(buf), &out));
+}
+
+TEST(OtaUpdateMode, LongTextsAreCutNotOverrun) {
+  OtaUmResult in = sample(OTA_UM_FAILED);
+  memset(in.tried, 'v', sizeof(in.tried));               // no terminator at all
+  memset(in.detail, 'e', sizeof(in.detail));
+  uint8_t buf[OTA_UM_RESULT_LEN];
+  otaUmResultEncode(in, buf);
+  OtaUmResult out;
+  ASSERT_TRUE(otaUmResultDecode(buf, sizeof(buf), &out));
+  EXPECT_EQ(OTA_UM_TRIED_LEN - 1, strlen(out.tried));
+  EXPECT_EQ(OTA_UM_DETAIL_LEN - 1, strlen(out.detail));
+  memset(buf + 16, 'v', OTA_UM_TRIED_LEN + OTA_UM_DETAIL_LEN);   // a record not this encoder's
+  buf[OTA_UM_RESULT_LEN - 1] = otaUmSum(buf, OTA_UM_RESULT_LEN - 1);
+  ASSERT_TRUE(otaUmResultDecode(buf, sizeof(buf), &out));
+  EXPECT_EQ(OTA_UM_TRIED_LEN - 1, strlen(out.tried));
+  EXPECT_EQ(OTA_UM_DETAIL_LEN - 1, strlen(out.detail));
+}
+
+TEST(OtaUpdateMode, AFailureHoldsTheAutomaticUpdateUntilRead) {
+  EXPECT_TRUE(otaUmResultHoldsAuto(sample(OTA_UM_FAILED)));
+  EXPECT_TRUE(otaUmResultHoldsAuto(sample(OTA_UM_DEADLINE)));
+  EXPECT_FALSE(otaUmResultHoldsAuto(sample(OTA_UM_WRITTEN)));
+  EXPECT_FALSE(otaUmResultHoldsAuto(sample(OTA_UM_CURRENT)));
+}
+
+TEST(OtaUpdateMode, TheOwnersLine) {
+  const char* running = "esp32s3-v1.19.0-lou-23rc2-asarrc-1a2b3c4d";
+  char line[160];
+  otaUmResultFormat(sample(OTA_UM_FAILED), running, line, sizeof(line));
+  EXPECT_STREQ("update mode #3: failed at the manifest after 12 s: "
+               "ERR: manifest HTTP -1, largest block 16372 B of 41200 B free", line);
+  otaUmResultFormat(sample(OTA_UM_WRITTEN), running, line, sizeof(line));
+  EXPECT_STREQ("update mode #3: esp32s3-v1.19.0-lou-23rc2-asarrc-1a2b3c4d written and verified in 12 s", line);
+  otaUmResultFormat(sample(OTA_UM_WRITTEN), "esp32s3-v1.19.0-lou-23rc-asarrc-85bbb2ad", line, sizeof(line));
+  EXPECT_NE(nullptr, strstr(line, "then rolled back"));  // written, but the old image runs
+  otaUmResultFormat(sample(OTA_UM_DEADLINE), running, line, sizeof(line));
+  EXPECT_STREQ("update mode #3: deadline 360 s reached at the manifest, largest block 16372 B", line);
+  OtaUmResult current = sample(OTA_UM_CURRENT);
+  strcpy(current.detail, "OK: already up to date: v1 (1a2b3c4d)");
+  otaUmResultFormat(current, running, line, sizeof(line));
+  EXPECT_STREQ("update mode #3: nothing taken, OK: already up to date: v1 (1a2b3c4d) (12 s)", line);
+  EXPECT_EQ(0, otaUmResultFormat(current, running, NULL, 10));
+}
+
+TEST(OtaUpdateMode, TheSameBuildByItsHash) {
+  EXPECT_TRUE(otaUmSameBuild("esp32s3-v1.19.0-lou-23rc2-asarrc-1a2b3c4d", "v1.19.0-lou-23rc2-asarrc-1a2b3c4"));
+  EXPECT_FALSE(otaUmSameBuild("esp32s3-v1.19.0-lou-23rc2-asarrc-1a2b3c4d", "v1.19.0-lou-23rc2-asarrc-85bbb2ad"));
+  EXPECT_FALSE(otaUmSameBuild("x-abc", "y-abc"));        // too short to be a hash
+  EXPECT_FALSE(otaUmSameBuild(NULL, "x-1a2b3c4d"));
+  EXPECT_FALSE(otaUmSameBuild("1a2b3c4d", "1a2b3c4d"));  // no hash token
+}

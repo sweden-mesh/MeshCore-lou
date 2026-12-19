@@ -142,7 +142,8 @@ without build numbers the commit hash, as upstream does. `ota check` says which:
 ```
 set ota.auto on            # default off
 set ota.check.hours 24     # 1-168
-get ota                    # channel, auto, last check's result, whether an update is scheduled
+get ota                    # channel, auto, last check's result, whether an update is scheduled;
+                           # the last update mode's result instead, once, when there is one
 ```
 
 The two settings live in their own file, `/ota`, which every Observer image reads. Up to
@@ -199,8 +200,30 @@ does: the same image, booted with only the network link and the OTA task.
 4. **The proof.** Update mode never marks an image valid (that happens in the loop, which it
    never reaches). A new image boots pending and proves itself as after any update.
 
+5. **The result.** Before every restart out of update mode the node writes one record to NVS
+   (it outlives a power cut, unlike the trigger): the outcome, the step it reached, the largest
+   free block and free heap at the last note, the version on offer, the time it took and the
+   reply the fetch ended with. The normal boot prints it on the serial console, sends it once
+   on the alert channel when the bridge has published again (`alert on` and a channel set),
+   and `get ota` answers with it, once, and clears it (the next `get ota` shows the settings):
+
+        > update mode #2: esp32s3-v1.19.0-lou-23rc2-asarrc-1a2b3c4d written and verified in 41 s
+        > update mode #2: nothing taken, OK: already up to date: ... (9 s)
+        > update mode #2: failed at the manifest after 12 s: ERR: manifest HTTP -1, largest block 16372 B of 41200 B free
+        > update mode #2: deadline 360 s reached at the download, largest block 16372 B
+
+   A written image that is not the one running came back by rollback, and the line ends
+   `, then rolled back`. **Nothing retries on its own**: after a failure or the deadline the
+   automatic update starts nothing until the owner has read the result with `get ota`, so a
+   broken release cannot become a reboot a day.
+
+Every failure reply on the way (`ERR: OTA task spawn failed`, `ERR: manifest HTTP <n>`,
+`ERR: image HTTP <n>`), in update mode or not, ends with the largest free internal block and
+the free internal heap at that moment, and the serial log notes both before the task spawn and
+before each TLS handshake, so a field report tells heap from network.
+
 The counter numbers the requests while power holds (`update mode #2`). The decisions, the
-trigger and the deadline are `OtaUpdateMode.h`, host-tested in `test_ota_auto`
+trigger, the deadline and the result record are `OtaUpdateMode.h`, host-tested in `test_ota_auto`
 (`test_ota_update_mode.cpp`). Room-server images, which are not built, keep the old in-place
 flash.
 
