@@ -5,6 +5,7 @@ Heltec_T190_repeater_observer_mqtt asarrc flags='-DWITH_AUTO_SCOPE=1 -DWITH_AUTO
 Heltec_WSL3_repeater_observer_mqtt asarrc flags='-DWITH_AUTO_SCOPE=1 -DWITH_AUTO_REPLY=1 -DWITH_MQTT_COMMAND=1' version=<mcu>-v1.19.0-lou-14-asarrc variant=Heltec_WSL3_repeater_observer_mqtt-asarrc
 Heltec_Wireless_Paper_repeater_observer_mqtt asarrc flags='-DWITH_AUTO_SCOPE=1 -DWITH_AUTO_REPLY=1 -DWITH_MQTT_COMMAND=1' version=<mcu>-v1.19.0-lou-14-asarrc variant=Heltec_Wireless_Paper_repeater_observer_mqtt-asarrc
 Heltec_Wireless_Tracker_repeater_observer_mqtt asarrc flags='-DWITH_AUTO_SCOPE=1 -DWITH_AUTO_REPLY=1 -DWITH_MQTT_COMMAND=1' version=<mcu>-v1.19.0-lou-14-asarrc variant=Heltec_Wireless_Tracker_repeater_observer_mqtt-asarrc
+Heltec_v2_repeater_observer_mqtt asarrc flags='-DWITH_AUTO_SCOPE=1 -DWITH_AUTO_REPLY=1 -DWITH_MQTT_COMMAND=1' version=<mcu>-v1.19.0-lou-14-asarrc variant=Heltec_v2_repeater_observer_mqtt-asarrc
 Heltec_v3_repeater_observer_mqtt asarrc flags='-DWITH_AUTO_SCOPE=1 -DWITH_AUTO_REPLY=1 -DWITH_MQTT_COMMAND=1' version=<mcu>-v1.19.0-lou-14-asarrc variant=Heltec_v3_repeater_observer_mqtt-asarrc
 LilyGo_T3S3_sx1262_repeater_observer_mqtt asarrc flags='-DWITH_AUTO_SCOPE=1 -DWITH_AUTO_REPLY=1 -DWITH_MQTT_COMMAND=1' version=<mcu>-v1.19.0-lou-14-asarrc variant=LilyGo_T3S3_sx1262_repeater_observer_mqtt-asarrc
 LilyGo_T3S3_sx1276_repeater_observer_mqtt asarrc flags='-DWITH_AUTO_SCOPE=1 -DWITH_AUTO_REPLY=1 -DWITH_MQTT_COMMAND=1' version=<mcu>-v1.19.0-lou-14-asarrc variant=LilyGo_T3S3_sx1276_repeater_observer_mqtt-asarrc
