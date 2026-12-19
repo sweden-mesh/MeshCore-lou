@@ -300,12 +300,6 @@ void Fork::proveImageByBridge() {
 }
 
 #if defined(OTA_MANIFEST_BASE)
-// Automatic pull OTA (ar-11): `set ota.auto on`. A check when the interval is up; when a
-// newer signed build is on offer, the update is scheduled after this node's own hold-off
-// (0..60 min from its key, so a region spreads over the hour) and never in the night
-// window, through the same deferred path `ota update` uses -- update mode, the image
-// verified, the node rebooted, and the old image returns if the new one never proves
-// itself (docs/ota.md). The schedule is OtaAutoLogic.h.
 // The last update mode's result on the alert channel, once the bridge has published (the
 // network works again); `get ota` shows it to the owner and clears it. Asked every few
 // seconds until then, like the proof below.
@@ -326,6 +320,12 @@ void Fork::reportUpdateMode() {
   _mesh.otaAlert(line);
 }
 
+// Automatic pull OTA (ar-11): `set ota.auto on`. A check when the interval is up; when a
+// newer signed build is on offer, the update is scheduled after this node's own hold-off
+// (0..60 min from its key, so a region spreads over the hour) and never in the night
+// window, through the same deferred path `ota update` uses -- update mode, the image
+// verified, the node rebooted, and the old image returns if the new one never proves
+// itself (docs/ota.md). The schedule is OtaAutoLogic.h.
 void Fork::autoOtaTick() {
   // After a failed update mode nothing starts again until the owner has read why.
   if (!_ota_auto || _mesh._ota_update_at != 0 || _ota_um_holds_auto) return;
