@@ -68,6 +68,10 @@ static void ota_check_entry(void*) {
 // Internal RAM before each step that needs a large piece of it (a task stack, a TLS
 // handshake's 16 KiB record buffer): a failure report must tell heap from network, and
 // total free heap says little once it is fragmented.
+// A TLS fetch's stack: the handshake (cert-bundle verify of GitHub's RSA chain) needs more
+// than 8 KB; 24 KB is what lou-22 used for its update and never overflowed.
+static const uint32_t kOtaTlsTaskStack = 24576;
+
 static struct { uint32_t free_heap, largest; } ota_heap;
 
 static void ota_heapNote(const char* before) {
@@ -272,7 +276,7 @@ void ESP32Board::otaCheck(uint8_t channel, const char* current_ver, char reply[]
 
   // Core 0's idle task frees the finished worker's stack and TCB.
   if (read.start) ota_heapNote("the check task");
-  if (read.start && xTaskCreatePinnedToCore(ota_check_entry, "ota-check", 8192,
+  if (read.start && xTaskCreatePinnedToCore(ota_check_entry, "ota-check", kOtaTlsTaskStack,
                                            nullptr, 1, nullptr, 0) != pdPASS) {
     strcpy(snapshot, "ERR: OTA task spawn failed");
     ota_heapAppend(snapshot);
@@ -435,9 +439,12 @@ bool ESP32Board::otaFromManifest(const char* manifest_base, const char* current_
   // mesh-receive call chain (it overflows the loopTask canary). Run the work in a
   // dedicated task and block here until it finishes. The stack is freed when the
   // task exits; on a successful update the chip reboots inside it.
-  // A dry run downloads no image, so it takes the smaller stack.
-  static const uint32_t kOtaCheckTaskStack = 8192;
-  static const uint32_t kOtaUpdateTaskStack = 24576;
+  // The check and the update both fetch over TLS (GitHub serves releases over HTTPS only,
+  // ar-11), so both need the TLS stack: with 8 KB the check overflowed its canary in the
+  // handshake on the bench (LOUTEST, 2026-12-19). A board too short of heap for it does not
+  // run the check beside its sessions (L24-1): it goes into update mode.
+  static const uint32_t kOtaCheckTaskStack = kOtaTlsTaskStack;
+  static const uint32_t kOtaUpdateTaskStack = kOtaTlsTaskStack;
   NetworkLink& network = activeNetworkLink();
   network.lockSwitching();
   OtaTaskArgs args = { this, manifest_base, current_ver, dry_run, reply, false, {false} };
