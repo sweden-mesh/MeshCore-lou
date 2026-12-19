@@ -18,3 +18,13 @@
 static inline bool otaDryRunNeedsUpdateMode(bool has_psram, int tls_sessions) {
   return !has_psram && tls_sessions >= 2;
 }
+
+// ", largest block 16372 B of 41200 B free", appended when it fits whole.
+static inline void otaHeapAppend(char* reply, size_t size, uint32_t free_heap, uint32_t largest) {
+  if (reply == NULL || size == 0) return;
+  char note[56];
+  int n = snprintf(note, sizeof(note), ", largest block %lu B of %lu B free",
+                   (unsigned long)largest, (unsigned long)free_heap);
+  size_t have = strnlen(reply, size);
+  if (have + (size_t)n < size) memcpy(reply + have, note, (size_t)n + 1);
+}

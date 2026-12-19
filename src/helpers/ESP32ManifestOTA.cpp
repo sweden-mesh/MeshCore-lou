@@ -28,6 +28,7 @@
 #include <esp_partition.h>
 #include <esp_ota_ops.h>
 #include <esp_image_format.h>
+#include <esp_heap_caps.h>
 #include "OtaChannel.h"
 #include "OtaCheckPolicy.h"
 #include "OtaUpdateMode.h"
@@ -60,6 +61,22 @@ static void ota_check_entry(void*) {
   OtaCheckPolicy::complete(ota_check.state, now, channel);
   portEXIT_CRITICAL(&ota_check_mux);
   vTaskDelete(nullptr);
+}
+
+// Internal RAM before each step that needs a large piece of it (a task stack, a TLS
+// handshake's 16 KiB record buffer): a failure report must tell heap from network, and
+// total free heap says little once it is fragmented.
+static struct { uint32_t free_heap, largest; } ota_heap;
+
+static void ota_heapNote(const char* before) {
+  ota_heap.free_heap = heap_caps_get_free_size(MALLOC_CAP_INTERNAL);
+  ota_heap.largest = heap_caps_get_largest_free_block(MALLOC_CAP_INTERNAL);
+  Serial.printf("OTA: before %s, largest block %lu B of %lu B free\n", before,
+                (unsigned long)ota_heap.largest, (unsigned long)ota_heap.free_heap);
+}
+
+static void ota_heapAppend(char* reply) {
+  otaHeapAppend(reply, 160, ota_heap.free_heap, ota_heap.largest);
 }
 
 // Slots that hold a TLS session or keep trying for one.
@@ -96,9 +113,11 @@ void ESP32Board::otaCheck(uint8_t channel, const char* current_ver, char reply[]
   portEXIT_CRITICAL(&ota_check_mux);
 
   // Core 0's idle task frees the finished worker's stack and TCB.
+  if (read.start) ota_heapNote("the check task");
   if (read.start && xTaskCreatePinnedToCore(ota_check_entry, "ota-check", 8192,
                                            nullptr, 1, nullptr, 0) != pdPASS) {
     strcpy(snapshot, "ERR: OTA task spawn failed");
+    ota_heapAppend(snapshot);
     portENTER_CRITICAL(&ota_check_mux);
     memcpy(ota_check.reply, snapshot, sizeof(snapshot));
     OtaCheckPolicy::complete(ota_check.state, millis(), channel);
@@ -258,7 +277,7 @@ bool ESP32Board::otaFromManifest(const char* manifest_base, const char* current_
   // mesh-receive call chain (it overflows the loopTask canary). Run the work in a
   // dedicated task and block here until it finishes. The stack is freed when the
   // task exits; on a successful update the chip reboots inside it.
-  // `ota check` is plain HTTP, so it takes the smaller stack.
+  // A dry run downloads no image, so it takes the smaller stack.
   static const uint32_t kOtaCheckTaskStack = 8192;
   static const uint32_t kOtaUpdateTaskStack = 24576;
   NetworkLink& network = activeNetworkLink();
@@ -266,6 +285,7 @@ bool ESP32Board::otaFromManifest(const char* manifest_base, const char* current_
   OtaTaskArgs args = { this, manifest_base, current_ver, dry_run, reply, false, {false} };
   TaskHandle_t handle = nullptr;
   const uint32_t stack_bytes = dry_run ? kOtaCheckTaskStack : kOtaUpdateTaskStack;
+  ota_heapNote("the OTA task");
   BaseType_t ok = xTaskCreatePinnedToCore(ota_task_entry, "ota", stack_bytes, &args, 5, &handle, 1);
   if (ok != pdPASS) {
     network.unlockSwitching();
@@ -273,6 +293,7 @@ bool ESP32Board::otaFromManifest(const char* manifest_base, const char* current_
     OtaCheckPolicy::endUpdate(ota_check.state);
     portEXIT_CRITICAL(&ota_check_mux);
     strcpy(reply, "ERR: OTA task spawn failed");
+    ota_heapAppend(reply);
     return false;
   }
   while (!args.done.load(std::memory_order_acquire)) {
@@ -350,9 +371,11 @@ bool ESP32Board::otaFromManifestImpl(const char* manifest_base, const char* curr
   // yields a Connection: close, unframed body.
   http.useHTTP10(true);
   http.setTimeout(20000);
+  ota_heapNote("the manifest handshake");
   int code = http.GET();
   if (code != HTTP_CODE_OK) {
     snprintf(reply, 160, "ERR: manifest HTTP %d", code);
+    ota_heapAppend(reply);
     http.end();
     return false;
   }
@@ -523,10 +546,12 @@ bool ESP32Board::otaFromManifestImpl(const char* manifest_base, const char* curr
     strcpy(reply, "ERR: image connect failed");
     return false;
   }
+  ota_heapNote("the image handshake");
   int img_code = ota_http.GET();
   if (img_code != HTTP_CODE_OK) {
     ota_http.end(); inhibit_sleep = false;
     snprintf(reply, 160, "ERR: image HTTP %d", img_code);
+    ota_heapAppend(reply);
     return false;
   }
   int total = ota_http.getSize();
