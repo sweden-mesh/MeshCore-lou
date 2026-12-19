@@ -285,8 +285,15 @@ void Fork::autoOtaTick() {
   if (!otaAutoCheckDue(now, _ota_last_check, _ota_check_hours)) return;
   _ota_last_check = now;
   char reply[160];
-  bool available = _mesh._cli.getBoard()->otaFromManifest(ota_resolve_base(_mesh._prefs.ota_channel),
-                                                          _mesh.getFirmwareVer(), true, reply);
+  bool available = true;
+  if (_mesh._cli.getBoard()->otaNeedsUpdateMode()) {
+    // The check does not fit beside the MQTT sessions: the update reads the manifest
+    // itself once they are down, and takes nothing when nothing is newer.
+    strcpy(reply, "checked when the update runs (no room beside MQTT)");
+  } else {
+    available = _mesh._cli.getBoard()->otaFromManifest(ota_resolve_base(_mesh._prefs.ota_channel),
+                                                       _mesh.getFirmwareVer(), true, reply);
+  }
   StrHelper::strncpy(_ota_last_result, reply, sizeof(_ota_last_result));
   Serial.print("OTA: automatic check: "); Serial.println(reply);
   if (!available) return;

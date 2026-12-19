@@ -50,6 +50,7 @@ src/helpers/MQTTReplyFormat.h
 src/helpers/Base64Url.h
 src/helpers/OtaAutoLogic.h
 src/helpers/OtaVerifyLogic.h
+src/helpers/OtaUpdateMode.h
 src/helpers/SlidingBudget.h
 test/data/command-verdicts-rc.txt
 test/data/command-verdicts.txt
@@ -75,6 +76,7 @@ test/test_mqtt_v3/malive_vectors.h
 test/test_mqtt_v3/test_budget_state.cpp
 test/test_ota_auto/test_ota_auto.cpp
 test/test_ota_verify/test_ota_verify.cpp
+test/test_ota_auto/test_ota_update_mode.cpp
 .github/workflows/fork-files.yml
 scripts/fork-check.sh
 scripts/fork-files.txt

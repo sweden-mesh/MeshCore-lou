@@ -1392,8 +1392,16 @@ bool CommonCLI::handleObserverCommand(uint32_t sender_timestamp, char* command, 
       } else {
         _board->otaCheck(_prefs->ota_channel, _callbacks->getFirmwareVer(), reply);
       }
+    } else if (_board->otaNeedsUpdateMode()) {
+      // No pre-check: its TLS fetch does not fit beside the MQTT sessions. The deferred
+      // update reads the manifest once they are down and says what it found.
+      if (_callbacks->beginDeferredOtaUpdate()) {
+        strcpy(reply, "Checking with MQTT down; reboots if an update is taken. Check 'ver' after.");
+      } else {
+        strcpy(reply, "ERR: online OTA not available");
+      }
     } else {
-      // `ota update`: cheap pre-check first (plain HTTP, bridge stays up). Only
+      // `ota update`: cheap pre-check first (bridge stays up). Only
       // schedule the real update — which tears the bridge down, flashes, and
       // reboots — when an applicable build actually exists. otaFromManifest(dry)
       // returns true iff so; otherwise it leaves the explanation (up to date /

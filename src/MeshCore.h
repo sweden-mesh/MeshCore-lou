@@ -82,6 +82,8 @@ public:
   virtual void otaCheck(uint8_t channel, const char* current_ver, char reply[]) {
     strcpy(reply, "ERR: online OTA not supported on this build");
   }
+  // True where a manifest fetch beside the running MQTT sessions would not fit the heap.
+  virtual bool otaNeedsUpdateMode() { return false; }
 
   // Power management interface (boards with power management override these)
   virtual bool isPwrMgtInitialised() const { return false; }

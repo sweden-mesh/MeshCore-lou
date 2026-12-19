@@ -30,6 +30,8 @@
 #include <esp_image_format.h>
 #include "OtaChannel.h"
 #include "OtaCheckPolicy.h"
+#include "OtaUpdateMode.h"
+#include "bridges/MQTTBridge.h"
 #include <atomic>
 
 static portMUX_TYPE ota_check_mux = portMUX_INITIALIZER_UNLOCKED;
@@ -60,7 +62,26 @@ static void ota_check_entry(void*) {
   vTaskDelete(nullptr);
 }
 
+// Slots that hold a TLS session or keep trying for one.
+static int ota_tls_sessions() {
+  int n = 0;
+  for (int i = 0; i < RUNTIME_MQTT_SLOTS; i++) {
+    MQTTBridge::SlotStatusSnapshot slot;
+    if (MQTTBridge::getSlotStatusSnapshot(i, &slot) && strcmp(slot.state, "inactive") != 0) n++;
+  }
+  return n;
+}
+
+bool ESP32Board::otaNeedsUpdateMode() {
+  return otaDryRunNeedsUpdateMode(psramFound(), ota_tls_sessions());
+}
+
 void ESP32Board::otaCheck(uint8_t channel, const char* current_ver, char reply[]) {
+  if (otaNeedsUpdateMode()) {
+    snprintf(reply, 160, "ERR: no room for a third TLS session here (no PSRAM, %d MQTT sessions); "
+             "ota update reads the manifest with them down", ota_tls_sessions());
+    return;
+  }
   char snapshot[160] = {};
   portENTER_CRITICAL(&ota_check_mux);
   const auto read = OtaCheckPolicy::read(ota_check.state, millis(), channel);
@@ -307,8 +328,8 @@ bool ESP32Board::otaFromManifestImpl(const char* manifest_base, const char* curr
   // integrity no longer matters -- but the channel is GitHub's releases from ar-11,
   // which serve over HTTPS only and redirect `latest/download` to the asset, so the
   // fetch is TLS either way. On a board without PSRAM with two TLS slots up, the
-  // handshake can run out of heap: `ota check` then answers "manifest connect
-  // failed" honestly, and `ota update` (which pauses the bridge first) still works.
+  // handshake runs out of heap, so there it is never tried beside them
+  // (otaNeedsUpdateMode).
 #if ESP_ARDUINO_VERSION_MAJOR >= 3
   mclient.setCACertBundle(rootca_crt_bundle_start, bundle_len);
 #else
@@ -575,6 +596,7 @@ bool ESP32Board::otaFromManifest(const char* manifest_base, const char* current_
   strcpy(reply, "ERR: not supported");
   return false;
 }
+bool ESP32Board::otaNeedsUpdateMode() { return false; }
 #endif  // WITH_MQTT_BRIDGE
 
 #endif  // ESP_PLATFORM
