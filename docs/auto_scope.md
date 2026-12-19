@@ -175,8 +175,13 @@ null from the app turns learning off and leaves sends unscoped.
   within 15 s, while relayed traffic was heard in the last 10 minutes: the repeaters here do not
   carry it. A domain dropped this way is not taken again for 30 minutes. The failed send is not
   repeated.
-- **Flash.** A change is used at once and written at most every 10 minutes.
-- **The app.** Region requests and replies are not passed to the app as `PUSH_CODE_CONTROL_DATA`.
+- **Flash.** A change is used at once. A learned domain is kept in RAM only: the settings file is
+  written without its name and key, so a restart learns again (the request about 30 s after boot,
+  else the next beacon, 5-10 minutes). The lou companion's `set region.save on` writes it too, at
+  most every 10 minutes (`helpers/RegionSave.h`). A pinned name is always written. A file that
+  already holds a learned domain is read once and then written without it.
+- **The app.** Region requests and replies are passed to the app as `PUSH_CODE_CONTROL_DATA`, as
+  stock companion 1.19 passes every control packet (lou-22 kept them back; lou-23 does not).
   `CMD_GET_DEFAULT_FLOOD_SCOPE` gains one byte after the key: 0 pinned, 1 learning. While learning
   with nothing learned yet, the name is `<auto>` and the key is null (sends stay unscoped). A null
   default (learning off) is still the one-byte reply, as before.
