@@ -5,7 +5,8 @@
 
 An observer node can fetch its own firmware: `ota check` reads a per-variant manifest from the
 release channel it was built with and reports the build on offer; `ota update` downloads the
-image into the inactive slot and reboots into it. From ar-11 (2026-10-08) that path is safe to
+image into the inactive slot and reboots into it. From lou-23rc2 the download runs in
+[update mode](#update-mode-the-download-with-nothing-beside-it), a boot of its own. From ar-11 (2026-10-08) that path is safe to
 hand to a signed command, because three things hold that did not before.
 
 ## The image is signed by the release key
@@ -153,10 +154,55 @@ With `ota.auto on` the node checks the channel at the interval and, when a newer
 on offer, updates -- after a hold-off of 0-60 minutes drawn from its own key, so a region's
 nodes spread across the hour rather than flash in the same minute, and never between 00:00 and
 06:00 node-local (`set timezone.offset`), when the mesh is being measured. The update then
-takes the same path as `ota update`: bridge paused, image verified, reboot, and the old image
-back if the new one never proves itself. The schedule is `OtaAutoLogic.h`, host-tested in
+takes the same path as `ota update`: update mode, image verified, reboot, and the old image
+back if the new one never proves itself. Where the check does not fit beside the MQTT sessions
+(below), the update is scheduled without one and update mode reads the manifest itself; with
+nothing newer on offer that costs one reboot per interval. An update is never started while
+the running image is still pending. The schedule is `OtaAutoLogic.h`, host-tested in
 `test_ota_auto`. `set ota.auto on` is a setting and travels over the control plane, and from
 lou-19 so does `ota update`, to one node at a time.
+
+## Update mode: the download with nothing beside it
+
+On an ESP32 without PSRAM running two MQTT TLS sessions (Heltec V3, Heltec WSL3) a third TLS
+handshake does not fit: it needs 40-50 KB and one contiguous 16 KiB record buffer, and after a
+day of reconnects the largest free block is about 16 KB (`mbedtls-tls-footprint.md`). Up to
+lou-23rc `ota update` failed there with `ERR: OTA task spawn failed` or `ERR: manifest HTTP -1`
+(field, 2026-12-19). From lou-23rc2 the download runs in update mode, as ESPHome's safe mode
+does: the same image, booted with only the network link and the OTA task.
+
+1. **The request.** `ota update` refuses while the running image is still pending
+   verification: any reboot then rolls it back, so the node would return to the old image
+   instead of updating.
+
+        ERR: this image is not proven yet and a reboot now would roll it back; ota update once it is marked valid
+
+   On a board where the manifest fetch fits beside the sessions (PSRAM, or one session) the
+   node reads it first, with the bridge up, and answers `up to date: ...` or
+   `Updating to <version>: rebooting into update mode (~1 min offline). Check 'get ota' and 'ver' after.`
+   Where it does not fit, it reads nothing and answers
+   `Rebooting into update mode: it checks the channel and flashes a newer build. Check 'get ota' and 'ver' after.`
+   (`ota check` there answers `ERR: no room for a third TLS session here (no PSRAM, 2 MQTT sessions); ota update reads the manifest with them down`.)
+2. **The trigger.** 2.5 s later, once the reply has gone out and the mesh's outbound queue is
+   drained, the node writes a one-shot trigger to RTC memory (magic, channel, counter, check)
+   and restarts. RTC memory survives a restart but not a power cut, so **a power cut always
+   boots normally**.
+3. **The update-mode boot.** Right after the settings are read, before the network, the bridge
+   and the features, the boot takes the trigger and spends it, whatever it said, so a crash in
+   update mode cannot loop. Only a software restart enters update mode. The OTA task (24 KiB of
+   stack) is the first large allocation of the boot; it brings up Wi-Fi or Ethernet, then
+   fetches the signed manifest, checks the signature, streams the image through SHA-256 into
+   the inactive slot and makes it bootable, as before. No MQTT slot, no bridge, no mesh loop
+   runs. Every way out is a restart into a normal boot: after the flash, after `nothing to
+   take`, after a failure, and after **6 minutes** in any case (the deadline, which also ends a
+   network that never comes up). A slot left half written was never made bootable.
+4. **The proof.** Update mode never marks an image valid (that happens in the loop, which it
+   never reaches). A new image boots pending and proves itself as after any update.
+
+The counter numbers the requests while power holds (`update mode #2`). The decisions, the
+trigger and the deadline are `OtaUpdateMode.h`, host-tested in `test_ota_auto`
+(`test_ota_update_mode.cpp`). Room-server images, which are not built, keep the old in-place
+flash.
 
 ## The channel
 

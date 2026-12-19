@@ -336,6 +336,9 @@ public:
   // After the ACL is loaded: each feature reads its own settings file.
   void begin(FILESYSTEM* fs);
 #ifdef WITH_MQTT_BRIDGE
+  // Right after the prefs load, before the network and everything else: an update-mode boot
+  // (docs/ota.md) runs here and restarts; any other boot returns at once.
+  void otaUpdateModeBoot();
   // Before the bridge starts: anything that must be registered with it first.
   void attachBridge(MQTTBridge* bridge);
 #endif
