@@ -17,6 +17,8 @@
 #include <driver/rtc_io.h>
 #include <helpers/KeyValueStore.h>
 
+struct OtaUmResult;
+
 class ESP32Board : public mesh::MainBoard {
 protected:
   uint8_t startup_reason;
@@ -177,6 +179,9 @@ public:
   // takes it, spent whatever it says, before anything else reads it.
   void otaRebootIntoUpdateMode(uint8_t channel);
   bool otaUpdateModeTake(uint8_t* channel, uint8_t* counter);
+  // What the last update mode left (OtaUpdateMode.h), until it is cleared.
+  bool otaUpdateModeResult(OtaUmResult* out);
+  void otaUpdateModeResultClear();
   // The update-mode boot: the network link, the fetch, a restart. Never returns.
   void otaUpdateModeRun(uint8_t channel, uint8_t counter, const char* wifi_ssid,
                         const char* wifi_password, uint8_t wifi_tx_power, uint8_t wifi_power_save,

@@ -10,6 +10,7 @@
 #include <helpers/ForkArrival.h>
 #include <helpers/ForkText.h>
 #include <helpers/OtaChannel.h>
+#include <helpers/OtaUpdateMode.h>
 
 #define OTA_SETTINGS_FILE        "/ota"
 #define OTA_LEGACY_SETTINGS_FILE "/mqttcontrol"
@@ -56,6 +57,16 @@ void Fork::otaBegin() {
     n = stagedLoad(_mesh._fs, OTA_LEGACY_SETTINGS_FILE, buf, sizeof(buf), NULL, false);
     otaAutoDecodeLegacy(buf, n, &_ota_auto, &_ota_check_hours);
   }
+#if defined(ESP_PLATFORM) && defined(OTA_MANIFEST_BASE)
+  OtaUmResult result;
+  if (board.otaUpdateModeResult(&result)) {
+    char line[160];
+    otaUmResultFormat(result, _mesh.getFirmwareVer(), line, sizeof(line));
+    Serial.printf("OTA: %s\n", line);
+    _ota_um_unread = _ota_um_alert = true;
+    _ota_um_holds_auto = otaUmResultHoldsAuto(result);
+  }
+#endif
 }
 
 #ifdef ESP_PLATFORM
@@ -128,6 +139,18 @@ void Fork::otaSave() {
 
 bool Fork::handleOtaCommand(char* command, char* reply) {
   if (strcmp(command, "get ota") == 0) {
+#if defined(ESP_PLATFORM) && defined(OTA_MANIFEST_BASE)
+    // The last update mode's result, once, before the settings: reading it clears it, and
+    // with it the hold on the automatic update.
+    OtaUmResult result;
+    if (_ota_um_unread && board.otaUpdateModeResult(&result)) {
+      strcpy(reply, "> ");
+      otaUmResultFormat(result, _mesh.getFirmwareVer(), reply + 2, 158);
+      board.otaUpdateModeResultClear();
+      _ota_um_unread = _ota_um_alert = _ota_um_holds_auto = false;
+      return true;
+    }
+#endif
 #if defined(OTA_MANIFEST_BASE)
     sprintf(reply, "> channel %s, auto %s/%uh, last check %s, next %s",
             OTA_MANIFEST_BASE, _ota_auto ? "on" : "off", (unsigned)_ota_check_hours,
@@ -170,6 +193,7 @@ bool Fork::handleOtaCommand(char* command, char* reply) {
 void Fork::otaLoop() {
 #if defined(OTA_MANIFEST_BASE)
   autoOtaTick();
+  reportUpdateMode();
 #endif
   proveImageByBridge();
 #ifdef ESP_PLATFORM
@@ -282,8 +306,29 @@ void Fork::proveImageByBridge() {
 // window, through the same deferred path `ota update` uses -- update mode, the image
 // verified, the node rebooted, and the old image returns if the new one never proves
 // itself (docs/ota.md). The schedule is OtaAutoLogic.h.
+// The last update mode's result on the alert channel, once the bridge has published (the
+// network works again); `get ota` shows it to the owner and clears it. Asked every few
+// seconds until then, like the proof below.
+void Fork::reportUpdateMode() {
+  if (!_ota_um_alert || (long)(millis() - _ota_um_next) < 0) return;
+  _ota_um_next = millis() + 5000;
+  bool published = false;
+  for (int i = 0; i < RUNTIME_MQTT_SLOTS && !published; i++) {
+    MQTTBridge::SlotStatusSnapshot slot;
+    published = MQTTBridge::getSlotStatusSnapshot(i, &slot) && slot.publish_ok > 0;
+  }
+  if (!published) return;
+  _ota_um_alert = false;
+  OtaUmResult result;
+  if (!board.otaUpdateModeResult(&result)) return;
+  char line[160];
+  otaUmResultFormat(result, _mesh.getFirmwareVer(), line, sizeof(line));
+  _mesh.otaAlert(line);
+}
+
 void Fork::autoOtaTick() {
-  if (!_ota_auto || _mesh._ota_update_at != 0) return;
+  // After a failed update mode nothing starts again until the owner has read why.
+  if (!_ota_auto || _mesh._ota_update_at != 0 || _ota_um_holds_auto) return;
   uint32_t now = _mesh.getRTCClock()->getCurrentTime();
   if (now < OTA_AUTO_CLOCK_FLOOR) return;
   uint32_t local_now = now + (uint32_t)((int32_t)_mesh._cli.getObserverPrefs()->timezone_offset * 3600);   // hours

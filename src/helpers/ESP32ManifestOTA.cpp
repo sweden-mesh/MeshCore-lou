@@ -30,6 +30,7 @@
 #include <esp_image_format.h>
 #include <esp_heap_caps.h>
 #include <esp_attr.h>
+#include <nvs.h>
 #include "OtaChannel.h"
 #include "OtaCheckPolicy.h"
 #include "OtaUpdateMode.h"
@@ -100,6 +101,37 @@ void ESP32Board::otaRebootIntoUpdateMode(uint8_t channel) {
 
 bool ESP32Board::otaUpdateModeTake(uint8_t* channel, uint8_t* counter) {
   return otaUmTriggerTake(&ota_um_trigger, esp_reset_reason() == ESP_RST_SW, channel, counter);
+}
+
+// The result outlives a power cut, unlike the trigger: NVS, one blob, read by the normal
+// boot and cleared once its owner has read it (`get ota`).
+#define OTA_UM_NVS_NAMESPACE "lou-ota"
+#define OTA_UM_NVS_KEY       "um-result"
+
+static void ota_um_saveResult(const OtaUmResult& r) {
+  uint8_t buf[OTA_UM_RESULT_LEN];
+  otaUmResultEncode(r, buf);
+  nvs_handle_t h;
+  if (nvs_open(OTA_UM_NVS_NAMESPACE, NVS_READWRITE, &h) != ESP_OK) return;
+  if (nvs_set_blob(h, OTA_UM_NVS_KEY, buf, sizeof(buf)) == ESP_OK) nvs_commit(h);
+  nvs_close(h);
+}
+
+bool ESP32Board::otaUpdateModeResult(OtaUmResult* out) {
+  uint8_t buf[OTA_UM_RESULT_LEN];
+  size_t len = sizeof(buf);
+  nvs_handle_t h;
+  if (nvs_open(OTA_UM_NVS_NAMESPACE, NVS_READONLY, &h) != ESP_OK) return false;
+  const bool read = nvs_get_blob(h, OTA_UM_NVS_KEY, buf, &len) == ESP_OK;
+  nvs_close(h);
+  return read && otaUmResultDecode(buf, len, out);
+}
+
+void ESP32Board::otaUpdateModeResultClear() {
+  nvs_handle_t h;
+  if (nvs_open(OTA_UM_NVS_NAMESPACE, NVS_READWRITE, &h) != ESP_OK) return;
+  if (nvs_erase_key(h, OTA_UM_NVS_KEY) == ESP_OK) nvs_commit(h);
+  nvs_close(h);
 }
 
 // How far the fetch got, and what it was offered: the deadline reads it from another task.
@@ -183,6 +215,16 @@ void ESP32Board::otaUpdateModeRun(uint8_t channel, uint8_t counter, const char* 
       outcome = OTA_UM_DEADLINE;
     }
   }
+  OtaUmResult result = {};
+  result.outcome = outcome;
+  result.step = ota_progress.step;
+  result.counter = counter;
+  result.largest_block = ota_heap.largest;
+  result.free_heap = ota_heap.free_heap;
+  result.elapsed_ms = millis() - started;
+  strncpy(result.tried, ota_progress.tried, sizeof(result.tried) - 1);
+  strncpy(result.detail, task.reply, sizeof(result.detail) - 1);
+  ota_um_saveResult(result);
   Serial.printf("OTA: update mode #%u ends (%u): %s\n", counter, outcome, task.reply);
   Serial.flush();
   delay(200);
@@ -743,6 +785,8 @@ void ESP32Board::otaRebootIntoUpdateMode(uint8_t) { esp_restart(); }
 bool ESP32Board::otaUpdateModeTake(uint8_t*, uint8_t*) { return false; }
 void ESP32Board::otaUpdateModeRun(uint8_t, uint8_t, const char*, const char*, uint8_t, uint8_t,
                                   const char*) { esp_restart(); }
+bool ESP32Board::otaUpdateModeResult(OtaUmResult*) { return false; }
+void ESP32Board::otaUpdateModeResultClear() { }
 #endif  // WITH_MQTT_BRIDGE
 
 #endif  // ESP_PLATFORM

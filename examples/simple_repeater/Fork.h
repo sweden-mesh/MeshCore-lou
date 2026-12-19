@@ -139,6 +139,10 @@ class Fork {
   OtaImageProof _image_proof = {};     // what a pending image has shown so far
   const char* _image_proof_by = NULL;  // the network proof, for the log line
   unsigned long _ota_proof_next = 0;
+  bool _ota_um_unread = false;         // update mode left a result its owner has not read
+  bool _ota_um_alert = false;          // ... and the mesh alert for it waits for the bridge
+  bool _ota_um_holds_auto = false;     // ... and it was a failure (otaUmResultHoldsAuto)
+  unsigned long _ota_um_next = 0;
 
   void otaBegin();
   void otaSave();
@@ -148,6 +152,7 @@ class Fork {
   bool handleOtaCommand(char* command, char* reply);
   void otaLoop();
   void autoOtaTick();
+  void reportUpdateMode();
   void markRunningImageValid(const char* proof);
   void proveImageByBridge();
 #endif
