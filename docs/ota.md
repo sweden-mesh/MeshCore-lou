@@ -227,6 +227,24 @@ trigger, the deadline and the result record are `OtaUpdateMode.h`, host-tested i
 (`test_ota_update_mode.cpp`). Room-server images, which are not built, keep the old in-place
 flash.
 
+### On the bench
+
+What a board can show and this host cannot (L24-6, L24-7):
+
+- **The certificate chains.** GitHub answers `releases/latest/download` with two redirects: to
+  `github.com/.../releases/download/<tag>/<file>` (Sectigo, ECDSA, anchored in USERTrust ECC)
+  and on to `release-assets.githubusercontent.com` (Let's Encrypt YR2, then "Root YR"
+  cross-signed by ISRG Root X1, RSA). The build refuses a CA bundle without either anchor
+  (`scripts/generate_cert_bundle.py`, `OTA_REQUIRED_ROOTS`; both present on 2026-12-19). On
+  the board, `tls.bundletest github.com` and `tls.bundletest release-assets.githubusercontent.com`
+  must both answer `OK: TLS bundle verified`.
+- **Heap per handshake.** In update mode one session runs at a time, so the serial log measures
+  it: `OTA: before the manifest handshake, largest block ... free, lowest N B` gives the heap at
+  boot, the same line before the image handshake gives in `lowest` the worst point of the
+  manifest's three handshakes and redirects, and `OTA: update mode #n ends ... lowest heap N B`
+  the worst point of the image's. Note the numbers for a Heltec V3 (no PSRAM) and the XIAO S3,
+  and whether the redirect to the same host reuses the socket (one handshake less).
+
 ## The channel
 
 `OTA_MANIFEST_BASE` is baked in by `build.sh` (`OTA_MANIFEST_BASE_URL`), so a node only ever
