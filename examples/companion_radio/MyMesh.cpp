@@ -841,14 +841,13 @@ bool MyMesh::onContactPathRecv(ContactInfo& contact, uint8_t* in_path, uint8_t i
 
 void MyMesh::onControlDataRecv(mesh::Packet *packet) {
   uint8_t type = packet->payload_len > 0 ? packet->payload[0] & 0xF0 : 0;
-  if (type == AUTOSCOPE_CTL_REQ || type == AUTOSCOPE_CTL_RESP) {   // kept from the app: it reads the result
+  if (type == AUTOSCOPE_CTL_REQ || type == AUTOSCOPE_CTL_RESP) {   // read here, and passed to the app as stock does
     AutoScopeReply as_reply;   // every reply and beacon heard, whoever asked
     if (AutoScope::parseReply(packet->payload, packet->payload_len, as_reply)) {
       autoscope_last_heard = monoSecs();
       autoscope_heard.put(as_reply, packet->_snr, autoscope_last_heard);
       adoptAutoScope();
     }
-    return;
   }
 
   if (packet->payload_len + 4 > sizeof(out_frame)) {
@@ -906,7 +905,7 @@ void MyMesh::logRx(mesh::Packet* packet, int len, float score) {
 void MyMesh::dropAutoScope() {
   memset(_prefs.default_scope_name, 0, sizeof(_prefs.default_scope_name));
   memset(_prefs.default_scope_key, 0, sizeof(_prefs.default_scope_key));
-  autoscope_save_due = true;
+  autoscope_save_due = regionSaveDueOnChange(_prefs.lou_region_save);
 }
 
 void MyMesh::adoptAutoScope() {
@@ -924,7 +923,7 @@ void MyMesh::adoptAutoScope() {
   strcpy(_prefs.default_scope_name, e->name);
   memcpy(_prefs.default_scope_key, key.key, sizeof(key.key));
   _prefs.default_scope_auto = AUTOSCOPE_DEFS_LEARNED;   // an untouched companion's first region is learned, not pinned
-  autoscope_save_due = true;   // in RAM at once, to flash at most every AUTOSCOPE_SAVE_MILLIS
+  autoscope_save_due = regionSaveDueOnChange(_prefs.lou_region_save);   // in RAM at once, to flash at most every AUTOSCOPE_SAVE_MILLIS
 }
 
 // the one request after boot; the silence and miss drops; the lazy save of a learned change
@@ -1125,6 +1124,7 @@ void MyMesh::begin() {
   LOU_BEGIN_MARK("prefs");
   keepPrefsInTwoCopies();
   LOU_BEGIN_MARK("prefs copies");
+  autoscope_save_due = regionSaveDueAtStart(_prefs.lou_region_save, _prefs.default_scope_auto, _prefs.default_scope_name[0] != 0);
   sensors.node_lat = _prefs.node_lat;
   sensors.node_lon = _prefs.node_lon;
 
@@ -2349,7 +2349,7 @@ bool MyMesh::handleCommand(const char* command, uint32_t sender_timestamp, char*
     status.region_state = _prefs.default_scope_auto;
     status.region_named = _prefs.default_scope_name[0] != 0;
     status.lowbatt_mv = _prefs.lou_lowbatt;
-    status.has = "power,lowbatt,region,block,privacy,sos,quiet,resend,waitsave,bootquick"
+    status.has = "power,lowbatt,region,block,privacy,sos,quiet,resend,waitsave,bootquick,regionsave"
   #ifdef ENABLE_USB_INTERFACE
       ",usb"
   #endif
@@ -2483,6 +2483,24 @@ bool MyMesh::handleCommand(const char* command, uint32_t sender_timestamp, char*
       _prefs.lou_boot_quick = (uint8_t)on;
       savePrefs();
       strcpy(reply, on ? "> on, from the next start" : "> off, from the next start");
+    }
+    return true;
+  }
+
+  // lou: a learned region on flash too (helpers/RegionSave.h). `get region.save`, `set region.save on|off`.
+  if (strcmp(command, "get region.save") == 0) {
+    strcpy(reply, _prefs.lou_region_save ? "> on: a learned region is written at most every 10 min"
+                                         : "> off: relearned after a start, ~1 min where repeaters answer, else 5-10 min");
+    return true;
+  }
+  if (memcmp(command, "set region.save ", 16) == 0) {
+    int on = regionSaveParse(&command[16]);
+    if (on < 0) {
+      strcpy(reply, "Error, use on or off");
+    } else {
+      _prefs.lou_region_save = (uint8_t)on;
+      savePrefs();
+      strcpy(reply, on ? "> on" : "> off");
     }
     return true;
   }

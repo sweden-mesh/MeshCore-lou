@@ -35,6 +35,7 @@ Any other companion answers `Unknown command`. (The firmware's version is the st
 | `resend` | `get resend`, `set resend 0..5` | below |
 | `waitsave` | `get waiting.save`, `set waiting.save off\|1..60` | below |
 | `bootquick` | `get boot.quick`, `set boot.quick on\|off` | below |
+| `regionsave` | `get region.save`, `set region.save on\|off` | below |
 | `quiet` | `get quiet`, `set quiet.app on\|off`, `set quiet.hours off\|HH:MM-HH:MM` | below |
 | `privacy` | `get pos.round`, `set pos.round off\|100\|500\|1000` | below |
 | `block` | `block`, `block key <hex>`, `block name <name>`, `block del <n>`, `block clear` | below |
@@ -188,6 +189,16 @@ instead of during setup, so a radio with no GPS fitted answers at once rather th
 5 s wait, and one with a GPS finds it as soon as it speaks. Off, the radio starts as stock 1.19.
 `get boot.quick` shows it. Keeping the waiting-message and blocked-list files instead of looking
 for absent ones takes about 1.7 s more off every start, with no setting.
+
+## A learned region on flash
+
+`set region.save on|off` (off by default; saved) decides where a region the radio learned
+([auto-scope-guide.md](auto-scope-guide.md)) is kept. Off, it stays in memory: after a start the
+radio learns it again, within about a minute where repeaters answer (it asks 30 s after the
+start), else at the next beacon, 5 to 10 minutes. On, it is written to flash too, at most once
+every 10 minutes, and is there at once after a start. A region the owner set is always written.
+`get region.save` shows the setting with these timings. A settings file from lou-22 that holds a
+learned region is read once and written without it.
 
 ## A clock that cannot be the present
 

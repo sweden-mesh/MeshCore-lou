@@ -100,7 +100,11 @@ as before; it just does not learn.
   sends go unscoped. It is also dropped at once when 2 scoped messages in a row get no repeat
   within 15 seconds while repeaters were heard relaying in the last 10 minutes: the repeaters there
   do not carry it. A region dropped that way is not taken again for 30 minutes.
-- **Flash:** a change is used at once and saved at most every 10 minutes.
+- **Flash:** a change is used at once. A learned region stays in memory only, unless the owner
+  sends `set region.save on` (lou companion); then it is saved at most every 10 minutes. Without
+  it, a restart learns again: within about a minute where repeaters answer the request sent 30 s
+  after the start, else at the next beacon (5 to 10 minutes). A region you set yourself is always
+  saved.
 - **With no repeater that declares anything:** the one request at boot, and nothing else: no
   change, no flash write, nothing shown in the app.
 
@@ -108,7 +112,8 @@ as before; it just does not learn.
 
 The app reads the default region as before. The answer has one more byte after the key:
 0 pinned, 1 learning. While learning with nothing learned yet, the name is `<auto>` and the key is
-empty (sends are unscoped). The companion does not pass region requests and beacons on to the app.
+empty (sends are unscoped). Region requests, replies and beacons also reach the app as control
+data, as every stock companion passes them, so an app can show what is announced nearby.
 
 ## Mixed firmware
 

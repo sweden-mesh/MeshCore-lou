@@ -79,6 +79,7 @@
 #include <helpers/PositionRounding.h>
 #include <helpers/SosMessage.h>
 #include <helpers/BootQuick.h>
+#include <helpers/RegionSave.h>
 #include <helpers/QuietNotify.h>
 #include <helpers/MessageResend.h>
 #include <helpers/RtcBackup.h>
@@ -147,7 +148,7 @@ public:
   void savePrefs() override {
     _prefs.node_lat = sensors.node_lat;
     _prefs.node_lon = sensors.node_lon;
-    _store->savePrefs(_prefs);
+    regionSaveWrite(_prefs, _prefs.lou_region_save, [this]() { return _store->savePrefs(_prefs); });   // lou: helpers/RegionSave.h
     _prefs.clearDirty();
   }
 

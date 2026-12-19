@@ -63,6 +63,7 @@ public:
   uint16_t lou_quiet_to = 0xFFFF;
   uint8_t lou_waiting_save = 0;    // minutes between lazy saves of the waiting messages, helpers/WaitingMessages.h (0: off)
   uint8_t lou_boot_quick = 1;      // quick start-up, helpers/BootQuick.h (0: start as stock)
+  uint8_t lou_region_save = 0;     // 1: a learned region is written to flash too, helpers/RegionSave.h (0: RAM only)
   float tz_offset = 0;
   float adc_multiplier = 0;   // battery ADC multiplier, 0 = board default
 #ifdef ENABLE_WIFI_INTERFACE
@@ -244,6 +245,7 @@ private:
       def("lou_quiet_to", _parent->lou_quiet_to);
       def("lou_wait_save", _parent->lou_waiting_save);
       def("lou_boot_q", _parent->lou_boot_quick);
+      def("lou_reg_save", _parent->lou_region_save);
       def("pin", _parent->ble_pin);
       def("ble_name", _parent->ble_name, sizeof(_parent->ble_name));
       def("buzz_q", _parent->buzzer_quiet);
@@ -333,6 +335,7 @@ public:
     lou_quiet_to = o.lou_quiet_to;
     lou_waiting_save = o.lou_waiting_save;
     lou_boot_quick = o.lou_boot_quick;
+    lou_region_save = o.lou_region_save;
   }
 
   NodePrefs() : radio(this), gps(this), companion(this), custom(&radio)
