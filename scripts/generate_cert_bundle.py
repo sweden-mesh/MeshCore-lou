@@ -38,6 +38,7 @@ mozilla_cacert_url = 'https://curl.se/ca/cacert.pem'
 adafruit_filtered_cacert_url = 'https://raw.githubusercontent.com/adafruit/certificates/main/data/roots-filtered.pem'
 adafruit_full_cacert_url = 'https://raw.githubusercontent.com/adafruit/certificates/main/data/roots-full.pem'
 certs_dir = Path("./ssl_certs")
+OTA_REQUIRED_ROOTS = ('ISRG Root X1', 'USERTrust ECC Certification Authority')
 binary_dir = Path("./src/certs")
 
 quiet = False
@@ -210,6 +211,18 @@ def main():
                     critical('Skipping %s: %s' % (file_name, str(e)))
 
     status('Successfully added %d certificates in total' % len(bundle.certificates))
+
+    # The anchors the pull OTA needs (docs/ota.md): github.com's Sectigo chain ends in
+    # USERTrust ECC, and release-assets.githubusercontent.com, where GitHub redirects every
+    # download, sends Let's Encrypt's "Root YR" cross-signed by ISRG Root X1. The source list
+    # is fetched at build time; an image built without either could never update itself.
+    names = set()
+    for crt in bundle.certificates:
+        for attr in crt.subject.get_attributes_for_oid(x509.NameOID.COMMON_NAME):
+            names.add(attr.value)
+    missing = [cn for cn in OTA_REQUIRED_ROOTS if cn not in names]
+    if missing:
+        raise InputError('the bundle lacks %s, which the OTA download needs' % ', '.join(missing))
 
     crt_bundle = bundle.create_bundle()
 

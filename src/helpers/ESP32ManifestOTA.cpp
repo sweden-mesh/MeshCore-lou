@@ -73,8 +73,12 @@ static struct { uint32_t free_heap, largest; } ota_heap;
 static void ota_heapNote(const char* before) {
   ota_heap.free_heap = heap_caps_get_free_size(MALLOC_CAP_INTERNAL);
   ota_heap.largest = heap_caps_get_largest_free_block(MALLOC_CAP_INTERNAL);
-  Serial.printf("OTA: before %s, largest block %lu B of %lu B free\n", before,
-                (unsigned long)ota_heap.largest, (unsigned long)ota_heap.free_heap);
+  // The low-water mark since boot: in update mode, where one session runs at a time, the
+  // mark before the image handshake less the free heap at boot is what the manifest's
+  // handshakes and redirects took at their worst (docs/ota.md, "On the bench").
+  Serial.printf("OTA: before %s, largest block %lu B of %lu B free, lowest %lu B\n", before,
+                (unsigned long)ota_heap.largest, (unsigned long)ota_heap.free_heap,
+                (unsigned long)heap_caps_get_minimum_free_size(MALLOC_CAP_INTERNAL));
 }
 
 static void ota_heapAppend(char* reply) {
@@ -225,7 +229,9 @@ void ESP32Board::otaUpdateModeRun(uint8_t channel, uint8_t counter, const char* 
   strncpy(result.tried, ota_progress.tried, sizeof(result.tried) - 1);
   strncpy(result.detail, task.reply, sizeof(result.detail) - 1);
   ota_um_saveResult(result);
-  Serial.printf("OTA: update mode #%u ends (%u): %s\n", counter, outcome, task.reply);
+  Serial.printf("OTA: update mode #%u ends (%u) after %lu ms, lowest heap %lu B: %s\n", counter,
+                outcome, (unsigned long)result.elapsed_ms,
+                (unsigned long)heap_caps_get_minimum_free_size(MALLOC_CAP_INTERNAL), task.reply);
   Serial.flush();
   delay(200);
   esp_restart();
