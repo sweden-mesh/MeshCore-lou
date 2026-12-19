@@ -1,7 +1,7 @@
 // Signed pull OTA, in every Observer image of this fork whatever its features: the
 // settings in /ota, 'get ota', the automatic check, and the proof that marks a newly
 // flashed image good. The manifest, the signature and the download are the board's
-// (ESP32Board.cpp); the deferred flash itself is MyMesh's, as in the Observer.
+// (ESP32ManifestOTA.cpp); the deferred update itself is MyMesh's, as in the Observer.
 #include "MyMesh.h"
 #include <helpers/StagedFileArduino.h>
 
@@ -266,16 +266,17 @@ void Fork::proveImageByBridge() {
 // Automatic pull OTA (ar-11): `set ota.auto on`. A check when the interval is up; when a
 // newer signed build is on offer, the update is scheduled after this node's own hold-off
 // (0..60 min from its key, so a region spreads over the hour) and never in the night
-// window, through the same deferred path `ota update` uses -- the bridge is paused,
-// the image verified, the node rebooted, and the old image returns if the new one
-// never proves itself (docs/ota.md). The schedule is OtaAutoLogic.h.
+// window, through the same deferred path `ota update` uses -- update mode, the image
+// verified, the node rebooted, and the old image returns if the new one never proves
+// itself (docs/ota.md). The schedule is OtaAutoLogic.h.
 void Fork::autoOtaTick() {
   if (!_ota_auto || _mesh._ota_update_at != 0) return;
   uint32_t now = _mesh.getRTCClock()->getCurrentTime();
   if (now < OTA_AUTO_CLOCK_FLOOR) return;
   uint32_t local_now = now + (uint32_t)((int32_t)_mesh._cli.getObserverPrefs()->timezone_offset * 3600);   // hours
   if (_ota_auto_start_at) {
-    if (local_now >= _ota_auto_start_at) {
+    // A reboot from an image still pending would roll it back: wait until it is proven.
+    if (local_now >= _ota_auto_start_at && !_mesh._cli.getBoard()->otaImagePending()) {
       _ota_auto_start_at = 0;
       Serial.println("OTA: automatic update starting");
       _mesh.beginDeferredOtaUpdate();
