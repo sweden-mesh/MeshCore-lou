@@ -90,3 +90,23 @@ TEST(OtaUpdateMode, RequestsAreNumberedWhilePowerHolds) {
   EXPECT_EQ(1, otaUmTriggerArm(t, 0).counter);          // wraps past zero
   EXPECT_EQ(0, otaUmTriggerArm(t, OTA_UM_CHANNEL_MAX + 1).channel);   // an unknown channel: the native one
 }
+
+TEST(OtaUpdateMode, TheDeadlineEndsItAcrossTheMillisWrap) {
+  EXPECT_FALSE(otaUmDeadlinePassed(1000, 1000));
+  EXPECT_FALSE(otaUmDeadlinePassed(1000, 1000 + OTA_UM_DEADLINE_MS - 1));
+  EXPECT_TRUE(otaUmDeadlinePassed(1000, 1000 + OTA_UM_DEADLINE_MS));
+  EXPECT_FALSE(otaUmDeadlinePassed(0xFFFFFF00u, 0x100u));                       // 512 ms, wrapped
+  EXPECT_TRUE(otaUmDeadlinePassed(0xFFFFFF00u, (uint32_t)(0xFFFFFF00u + OTA_UM_DEADLINE_MS)));
+  EXPECT_LE(OTA_UM_DEADLINE_MS, 10UL * 60 * 1000);      // a stuck update mode is minutes, not hours
+}
+
+TEST(OtaUpdateMode, NothingToTakeIsNotAFailure) {
+  EXPECT_EQ(OTA_UM_WRITTEN, otaUmOutcomeOf(true, "OK: v1 written and verified, rebooting"));
+  EXPECT_EQ(OTA_UM_CURRENT, otaUmOutcomeOf(false, "OK: already up to date: v1 (abc1234)"));
+  EXPECT_EQ(OTA_UM_CURRENT, otaUmOutcomeOf(false, "OK: the channel offers an older build (v0); not taken"));
+  EXPECT_EQ(OTA_UM_FAILED, otaUmOutcomeOf(false, "ERR: manifest HTTP -1, largest block 16372 B of 41200 B free"));
+  EXPECT_EQ(OTA_UM_FAILED, otaUmOutcomeOf(false, ""));
+  EXPECT_EQ(OTA_UM_FAILED, otaUmOutcomeOf(false, NULL));
+  EXPECT_STREQ("the download", otaUmStepName(OTA_UM_STEP_DOWNLOAD));
+  EXPECT_STREQ("?", otaUmStepName(OTA_UM_STEP_COUNT));
+}

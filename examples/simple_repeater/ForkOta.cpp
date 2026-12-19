@@ -107,6 +107,19 @@ void Fork::settleArrival() {
   if (marked) _mesh._fs->remove(FORK_ARRIVAL_FILE);
 }
 
+// The OTA task's stack is the first large allocation of this boot. arrival_fs is set here
+// because settleArrival() never runs in update mode, and the image it writes needs the marker.
+void Fork::otaUpdateModeBoot() {
+#if defined(ESP_PLATFORM) && defined(OTA_MANIFEST_BASE)
+  uint8_t channel, counter;
+  if (!board.otaUpdateModeTake(&channel, &counter)) return;
+  arrival_fs = _mesh._fs;
+  const MQTTPrefs* obs = _mesh._cli.getObserverPrefs();
+  board.otaUpdateModeRun(channel, counter, obs->wifi_ssid, obs->wifi_password, obs->wifi_tx_power,
+                         obs->wifi_power_save, _mesh.getFirmwareVer());
+#endif
+}
+
 void Fork::otaSave() {
   uint8_t buf[OTA_AUTO_FILE_LEN];
   otaAutoEncode(buf, _ota_auto, _ota_check_hours);

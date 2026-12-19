@@ -82,6 +82,48 @@ static inline bool otaUmTriggerTake(OtaUmTrigger* t, bool software_reset, uint8_
   return true;
 }
 
+// ---- The boot itself ------------------------------------------------------------------------
+// ESPHome's safe mode gives up after 5 minutes. A 1.3 MB image over a slow link takes about
+// two; the network wait and three TLS handshakes per fetch fit in the rest.
+#define OTA_UM_DEADLINE_MS 360000UL
+
+static inline bool otaUmDeadlinePassed(uint32_t started_ms, uint32_t now_ms) {
+  return (uint32_t)(now_ms - started_ms) >= OTA_UM_DEADLINE_MS;
+}
+
+// ---- How it ended, and where ---------------------------------------------------------------
+enum OtaUmOutcome : uint8_t {
+  OTA_UM_WRITTEN = 1,   // the new image is written, verified and made bootable
+  OTA_UM_CURRENT,       // nothing to take (up to date, older, not this node's)
+  OTA_UM_FAILED,
+  OTA_UM_DEADLINE,
+};
+
+enum OtaUmStep : uint8_t {
+  OTA_UM_STEP_START = 0,   // the task did not start
+  OTA_UM_STEP_NETWORK,
+  OTA_UM_STEP_MANIFEST,
+  OTA_UM_STEP_CHECK,       // signature, combination, partitions, version
+  OTA_UM_STEP_DOWNLOAD,
+  OTA_UM_STEP_FINISH,      // hash compared, slot made bootable
+  OTA_UM_STEP_COUNT
+};
+
+static inline const char* otaUmStepName(uint8_t step) {
+  static const char* const names[OTA_UM_STEP_COUNT] = {
+    "the task start", "the network", "the manifest", "the checks", "the download", "the finish" };
+  return step < OTA_UM_STEP_COUNT ? names[step] : "?";
+}
+
+#define OTA_UM_TRIED_LEN  48   // the version on offer, as the manifest names it
+
+// What the fetch's return and reply say happened: a refusal that is no fault ("OK: already
+// up to date") is not a failure.
+static inline uint8_t otaUmOutcomeOf(bool written, const char* reply) {
+  if (written) return OTA_UM_WRITTEN;
+  return reply && strncmp(reply, "OK:", 3) == 0 ? OTA_UM_CURRENT : OTA_UM_FAILED;
+}
+
 // ", largest block 16372 B of 41200 B free", appended when it fits whole.
 static inline void otaHeapAppend(char* reply, size_t size, uint32_t free_heap, uint32_t largest) {
   if (reply == NULL || size == 0) return;

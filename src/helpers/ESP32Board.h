@@ -177,6 +177,10 @@ public:
   // takes it, spent whatever it says, before anything else reads it.
   void otaRebootIntoUpdateMode(uint8_t channel);
   bool otaUpdateModeTake(uint8_t* channel, uint8_t* counter);
+  // The update-mode boot: the network link, the fetch, a restart. Never returns.
+  void otaUpdateModeRun(uint8_t channel, uint8_t counter, const char* wifi_ssid,
+                        const char* wifi_password, uint8_t wifi_tx_power, uint8_t wifi_power_save,
+                        const char* current_ver);
   // Heavy body (TLS + JSON / HTTPUpdate). Runs in a dedicated large-stack task
   // spawned by otaFromManifest() — public only so that task entry point can call
   // it; not meant to be invoked directly.

@@ -1317,13 +1317,8 @@ void MyMesh::begin(FILESYSTEM *fs) {
   _fs = fs;
   // load persisted prefs
   _cli.loadPrefs(_fs);
-#if defined(WITH_MQTT_BRIDGE) && defined(ESP_PLATFORM) && defined(OTA_MANIFEST_BASE)
-  {
-    uint8_t channel, counter;
-    if (board.otaUpdateModeTake(&channel, &counter)) {
-      Serial.printf("OTA: update mode #%u (channel %s)\n", counter, ota_channel_name(channel));
-    }
-  }
+#ifdef WITH_MQTT_BRIDGE
+  fork.otaUpdateModeBoot();
 #endif
 
 #ifdef SIM_WIFI_SSID

@@ -176,6 +176,7 @@ All feature code lives in files of its own; the repeater's `MyMesh` holds one `F
 | H1, H2 | `MyMesh.h`: `#include "Fork.h"`, `friend class Fork; Fork fork { *this };` | the object, with access to the mesh's own state |
 | H3 | `MyMesh.h`: `searchChannelsByHash` and `onGroupDataRecv` forward to `fork` | auto-reply's channels and its answer to a test; without it, Mesh's defaults (no channel) |
 | H4 | `begin()`, after the ACL is loaded: `fork.begin(_fs)` | each feature reads its settings file |
+| H4a | `begin()`, right after the prefs load (Observer only): `fork.otaUpdateModeBoot()` | OTA update mode: on the boot an `ota update` asked for, the network link and the download only, then a restart ([ota.md](ota.md)) |
 | H5 | `loop()`, after the radio: `fork.loop()` | the command queue, the ping, the automatic OTA check, the proof that marks a new image good |
 | H6 | `handleCommand()`, after upstream's verbs: `else if (!fork.handleCommand(...))` | the features' CLI, before the common CLI |
 | H7 | `begin()`, before `bridge->begin()`: `fork.attachBridge(bridge)` | with remote command: the control topics and the per-slot client ids |

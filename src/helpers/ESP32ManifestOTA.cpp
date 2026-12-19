@@ -102,6 +102,93 @@ bool ESP32Board::otaUpdateModeTake(uint8_t* channel, uint8_t* counter) {
   return otaUmTriggerTake(&ota_um_trigger, esp_reset_reason() == ESP_RST_SW, channel, counter);
 }
 
+// How far the fetch got, and what it was offered: the deadline reads it from another task.
+static struct {
+  volatile uint8_t step;
+  char tried[OTA_UM_TRIED_LEN];
+} ota_progress;
+static bool ota_update_mode = false;   // the fetch leaves the restart to otaUpdateModeRun()
+
+struct OtaUmTask {
+  ESP32Board* board;
+  const char* ssid;
+  const char* password;
+  uint8_t tx_power;
+  uint8_t power_save;
+  const char* manifest_base;
+  const char* current_ver;
+  bool written;
+  char reply[160];
+  std::atomic<bool> done;
+};
+
+static void ota_um_entry(void* param) {
+  OtaUmTask* t = static_cast<OtaUmTask*>(param);
+  ota_progress.step = OTA_UM_STEP_NETWORK;
+  NetworkLink& network = activeNetworkLink();
+  network.setWifiTxPower(t->tx_power);
+  if (network.isAutomatic()) {
+    network.bootstrap(t->ssid, t->password, NETWORK_ETHERNET_BOOT_WAIT_MS);
+  } else {
+    network.begin(t->ssid, t->password);
+  }
+  while (!network.isConnected()) {   // a link that never comes is ended by the deadline
+    network.maintain(millis(), t->power_save);
+    delay(100);
+  }
+  network.lockSwitching();
+  ota_progress.step = OTA_UM_STEP_MANIFEST;
+  t->written = t->board->otaFromManifestImpl(t->manifest_base, t->current_ver, false, t->reply);
+  t->done.store(true, std::memory_order_release);
+  vTaskDelete(nullptr);
+}
+
+// Nothing else runs: no MQTT slot, no bridge, no mesh loop, so the task's 24 KiB stack and
+// the TLS handshakes find the heap as it is at boot. The image is never marked valid here
+// (the fork's proof runs in the loop, which update mode never reaches); a new one boots
+// pending and proves itself as after any update. Every way out is a restart into the
+// normal boot.
+void ESP32Board::otaUpdateModeRun(uint8_t channel, uint8_t counter, const char* wifi_ssid,
+                                  const char* wifi_password, uint8_t wifi_tx_power,
+                                  uint8_t wifi_power_save, const char* current_ver) {
+  const uint32_t started = millis();
+  Serial.printf("OTA: update mode #%u, channel %s\n", counter, ota_channel_name(channel));
+  inhibit_sleep = true;
+  ota_update_mode = true;
+  static OtaUmTask task;
+  task.board = this;
+  task.ssid = wifi_ssid;
+  task.password = wifi_password;
+  task.tx_power = wifi_tx_power;
+  task.power_save = wifi_power_save;
+  task.manifest_base = ota_resolve_base(channel);
+  task.current_ver = current_ver;
+  ota_progress.step = OTA_UM_STEP_START;
+  ota_heapNote("the OTA task");
+  uint8_t outcome;
+  if (xTaskCreatePinnedToCore(ota_um_entry, "ota", 24576, &task, 5, nullptr, 1) != pdPASS) {
+    strcpy(task.reply, "ERR: OTA task spawn failed");
+    ota_heapAppend(task.reply);
+    outcome = OTA_UM_FAILED;
+  } else {
+    while (!task.done.load(std::memory_order_acquire) && !otaUmDeadlinePassed(started, millis())) {
+      delay(100);
+    }
+    if (task.done.load(std::memory_order_acquire)) {
+      outcome = otaUmOutcomeOf(task.written, task.reply);
+    } else {
+      // The slot may hold part of an image; it was never made bootable.
+      snprintf(task.reply, sizeof(task.reply), "ERR: deadline reached at %s",
+               otaUmStepName(ota_progress.step));
+      outcome = OTA_UM_DEADLINE;
+    }
+  }
+  Serial.printf("OTA: update mode #%u ends (%u): %s\n", counter, outcome, task.reply);
+  Serial.flush();
+  delay(200);
+  esp_restart();
+}
+
 // Slots that hold a TLS session or keep trying for one.
 static int ota_tls_sessions() {
   int n = 0;
@@ -435,6 +522,8 @@ bool ESP32Board::otaFromManifestImpl(const char* manifest_base, const char* curr
   strncpy(manifest_features, doc["features"] | "", sizeof(manifest_features) - 1);
   strncpy(manifest_sig2, doc["sig2"] | "", sizeof(manifest_sig2) - 1);
   doc.clear();
+  ota_progress.step = OTA_UM_STEP_CHECK;
+  strncpy(ota_progress.tried, avail_version, sizeof(ota_progress.tried) - 1);
 
   if (!file_url[0]) {
     strcpy(reply, "ERR: manifest missing file");
@@ -545,6 +634,7 @@ bool ESP32Board::otaFromManifestImpl(const char* manifest_base, const char* curr
   }
 
   // --- Stream the .bin (the manifest's full URL) into the inactive OTA slot -
+  ota_progress.step = OTA_UM_STEP_DOWNLOAD;
   Serial.printf("OTA: update %s -> %s\n", own_disp, avail_disp);
   Serial.print("OTA: downloading "); Serial.println(file_url);
   inhibit_sleep = true;  // keep awake through the flash
@@ -622,6 +712,7 @@ bool ESP32Board::otaFromManifestImpl(const char* manifest_base, const char* curr
     Serial.print("OTA: FAILED - "); Serial.println(reply);
     return false;
   }
+  ota_progress.step = OTA_UM_STEP_FINISH;
   if (!Update.end(true)) {
     inhibit_sleep = false;
     snprintf(reply, 160, "ERR: OTA finish failed: %s", Update.errorString());
@@ -631,8 +722,10 @@ bool ESP32Board::otaFromManifestImpl(const char* manifest_base, const char* curr
   if (forkOtaAccepted) forkOtaAccepted(avail_version);
   Serial.println("OTA: verified and written, rebooting...");
   snprintf(reply, 160, "OK: %s written and verified, rebooting", avail_disp);
-  delay(200);
-  ESP.restart();
+  if (!ota_update_mode) {
+    delay(200);
+    ESP.restart();
+  }
   return true;
 #endif  // OTA_MANIFEST_BASE && OTA_VARIANT
 }
@@ -648,6 +741,8 @@ bool ESP32Board::otaNeedsUpdateMode() { return false; }
 bool ESP32Board::otaImagePending() { return false; }
 void ESP32Board::otaRebootIntoUpdateMode(uint8_t) { esp_restart(); }
 bool ESP32Board::otaUpdateModeTake(uint8_t*, uint8_t*) { return false; }
+void ESP32Board::otaUpdateModeRun(uint8_t, uint8_t, const char*, const char*, uint8_t, uint8_t,
+                                  const char*) { esp_restart(); }
 #endif  // WITH_MQTT_BRIDGE
 
 #endif  // ESP_PLATFORM
