@@ -22,7 +22,10 @@ What each release builds:
 The STM32WLE5 boards have 229 376 bytes of flash. `asarrc` is 15-23 KB over even with every
 optional part left out; `asar` and `asrc` fit (93.5-98.1 % of flash) when built without the
 reporting ladder, upkeep, the owner's mesh clock, the retransmit rules and the forwarding filter
-(`scripts/build-matrix.sh`, the `SMALL` boards).
+(`scripts/build-matrix.sh`, the `SMALL` boards). From lou-23 their `asrc` images are built without
+`at` as well (`NO_FORK_AT`, 1.4-1.5 KB over with it), and the Wio-E5 mini's `asar` without the two
+triggers (`NO_FORK_TRIGGER`, 1 296 B over with them): it still answers every test, it only cannot
+send one.
 
 An Observer node on an older image reaches the full image by its ordinary update, through an alias
 manifest: a node on `ar` or `rc` (up to lou-20) or `arrc` (lou-21) asks for its own combination

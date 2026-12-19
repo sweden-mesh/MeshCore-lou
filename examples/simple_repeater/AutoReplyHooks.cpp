@@ -181,6 +181,9 @@ bool Fork::onPrivateTest(mesh::Packet* packet, const uint8_t* secret, const mesh
   return true;
 }
 
+// NO_FORK_TRIGGER leaves the two triggers out of a board whose flash they do not fit: the node
+// still answers every test, it only cannot send one.
+#ifndef NO_FORK_TRIGGER
 // Originate a probe on the test channel -- the second vantage point this whole
 // sprint exists for. Every run so far has started at one node, so degree in the
 // derived graph is as much a fact about where we sit as about the mesh.
@@ -296,6 +299,7 @@ bool Fork::triggerPrivateProbe(const char* pubkey_hex, const char* id, size_t id
   }
   return true;
 }
+#endif
 
 // 'set/get autoreply[.*]' and the two triggers. A trigger is answered on serial in
 // every build with auto-reply, and over the command plane only where that admits it.
@@ -315,6 +319,7 @@ bool Fork::handleAutoReplyCommand(uint32_t sender_timestamp, char* command, char
   if (_auto_reply.handleCommand(observerIata(), _mesh.region_map, command, reply)) {
     return true;
   }
+#ifndef NO_FORK_TRIGGER
   const char* trigger_id = NULL;
   const char* trigger_key = NULL;
   size_t trigger_id_len = 0;
@@ -328,6 +333,7 @@ bool Fork::handleAutoReplyCommand(uint32_t sender_timestamp, char* command, char
     triggerPrivateProbe(trigger_key, trigger_id, trigger_id_len, reply);
     return true;
   }
+#endif
   return false;
 }
 

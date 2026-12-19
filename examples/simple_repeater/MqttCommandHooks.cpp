@@ -168,8 +168,13 @@ void Fork::loopAlive() {
   a.region = region;
   a.name = _mesh._prefs.node_name;
   a.battery_mv = board.getBattMilliVolts();
+#ifndef NO_FORK_AT
   a.results = _mqtt_control.atTable().results;
   a.result_count = _mqtt_control.atTable().result_count;
+#else
+  a.results = NULL;
+  a.result_count = 0;
+#endif
 
   uint8_t nonce[MCC3_NONCE_LEN];
   _mesh.getRNG()->random(nonce, sizeof(nonce));
@@ -467,12 +472,14 @@ bool Fork::clockNeverSet(uint32_t now) const {
 #endif
 }
 
+#ifndef NO_FORK_AT
 // `at` (lou-23): a held command that is due runs here, on the loop task, as any plane command does.
 void Fork::loopAt() {
   if (!_mqtt_control.atHeld()) return;
   const uint32_t now = _mesh.getRTCClock()->getCurrentTime();
   _mqtt_control.loopAt(now, clockNeverSet(now), &_control_link);
 }
+#endif
 
 void Fork::debugLine(const char* fmt, ...) {
   if (!_ctrl_debug) return;

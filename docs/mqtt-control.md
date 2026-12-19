@@ -1031,6 +1031,8 @@ the owner does, and then only a serial visit gets the node back.
 `at` holds a command and runs it once the node's clock reaches a stated moment. Use it for a
 change that must take effect on many nodes at the same time, such as a channel or scope
 cut-over. Send each node its own `at` well before the moment, at whatever pace the plane allows.
+The STM32WLE5 boards' `asrc` images have no `at`, for want of flash (`NO_FORK_AT`): they refuse it
+as a command the plane does not know.
 
 ```
 at <epoch> <command>   hold <command>, run it at <epoch> (Unix seconds)

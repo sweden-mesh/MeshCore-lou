@@ -68,7 +68,7 @@ void Fork::loop() {
 #endif
   otaLoop();
 #endif
-#ifdef WITH_MQTT_COMMAND
+#if defined(WITH_MQTT_COMMAND) && !defined(NO_FORK_AT)
   loopAt();
 #endif
 #ifdef FORK_ANNOUNCE
