@@ -284,6 +284,13 @@ From lou-14 (TODO 22a rulings 15, 16, 25):
    (`sig` and `sig2`), verifies each back, writes and verifies the signed
    `firmware-index.json` (one row for every image, [fork.md](fork.md)), and checks the asset
    count against GitHub's limit of 1 000 per release.
+   **Then bench the update path, before anything is published.** Flash the candidate's own image by USB onto
+   an ESP32 Observer on the bench and run `ota check` and `ota update`. Both must complete with no restart:
+   the check answers, the update writes, verifies and boots, and `get ota` reports it. The update may
+   fetch any signed image from a channel the nodes do not follow, such as the beta tag or a numbered
+   pre-release that is not latest. What is tested is the candidate's own check and update code: the host
+   tests cannot see a stack, and CI only compiles. lou-23rc went out with an 8 KB check stack, and it
+   overflowed on every check.
 3. **Upload as a draft.** Add `RELEASE_NOTES.md` to the assembled directory and rerun with `-p`,
    or run the `gh release create ... --draft` it prints. Nobody sees a draft and no node
    fetches one.
