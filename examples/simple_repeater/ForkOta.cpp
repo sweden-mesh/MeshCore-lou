@@ -152,8 +152,9 @@ bool Fork::handleOtaCommand(char* command, char* reply) {
     }
 #endif
 #if defined(OTA_MANIFEST_BASE)
+    // The channel the next check reads (`ota branch`), not the one compiled in.
     sprintf(reply, "> channel %s, auto %s/%uh, last check %s, next %s",
-            OTA_MANIFEST_BASE, _ota_auto ? "on" : "off", (unsigned)_ota_check_hours,
+            ota_resolve_base(_mesh._prefs.ota_channel), _ota_auto ? "on" : "off", (unsigned)_ota_check_hours,
             _ota_last_result[0] ? _ota_last_result : "(none yet)",
             _ota_auto_start_at ? "scheduled" : "-");
 #else
