@@ -1,5 +1,13 @@
 # MeshCore, with the fork's auto-reply
 
+> **Frozen on 2026-12-23: this branch takes no more changes.** The lou firmware goes on in four
+> repositories: [lou-lib](https://github.com/sweden-mesh/lou-lib) (the shared code, tests,
+> tools and docs), [MeshCore-lou-core](https://github.com/sweden-mesh/MeshCore-lou-core),
+> [MeshCore-lou-observer](https://github.com/sweden-mesh/MeshCore-lou-observer) and
+> [MeshCore-lou-gdpr](https://github.com/sweden-mesh/MeshCore-lou-gdpr). The releases up to
+> lou-23 stay here, and the nodes in the field update from them until the first release from the
+> new repositories.
+
 > ## ⬇️ Get the firmware: [sweden-mesh.github.io/firmware](https://sweden-mesh.github.io/firmware/)
 >
 > **Flash a node from the [firmware page](https://sweden-mesh.github.io/firmware/)**, not from
