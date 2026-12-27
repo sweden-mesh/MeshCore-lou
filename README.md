@@ -1,19 +1,21 @@
 # MeshCore, with the fork's auto-reply
 
-> **Frozen on 2026-12-23: this branch takes no more changes.** The lou firmware goes on in four
-> repositories: [lou-lib](https://github.com/sweden-mesh/lou-lib) (the shared code, tests,
-> tools and docs), [MeshCore-lou-core](https://github.com/sweden-mesh/MeshCore-lou-core),
-> [MeshCore-lou-observer](https://github.com/sweden-mesh/MeshCore-lou-observer) and
-> [MeshCore-lou-gdpr](https://github.com/sweden-mesh/MeshCore-lou-gdpr). The releases up to
-> lou-23 stay here, and the nodes in the field update from them until the first release from the
-> new repositories.
+> **This repository has moved.** lou-24 and later are released in
+> [MeshCore-lou-observer](https://github.com/sweden-mesh/MeshCore-lou-observer) (Observer, with Wi-Fi) and
+> [MeshCore-lou-core](https://github.com/sweden-mesh/MeshCore-lou-core) (without Wi-Fi, and companions).
+> [MeshCore-lou-gdpr](https://github.com/sweden-mesh/MeshCore-lou-gdpr) is built the same way, and
+> [lou-lib](https://github.com/sweden-mesh/lou-lib) holds the shared code and the docs.
+>
+> **An Observer node that updates over Wi-Fi needs nothing from you:** its next update moves it to the new
+> repository. The releases from lou-24 on that you find here hold only the signed notes for that move, no
+> firmware files. Releases up to lou-22, and lou-23's test versions, stay here. The code here takes no
+> more changes since 2026-12-23.
 
 > ## ⬇️ Get the firmware: [sweden-mesh.github.io/firmware](https://sweden-mesh.github.io/firmware/)
 >
 > **Flash a node from the [firmware page](https://sweden-mesh.github.io/firmware/)**, not from
 > this repository. Pick the node type, the features and the board: it gives you one file, how to
-> flash it, and the console commands to set it up. Every file is also in the
-> [latest release](https://github.com/sweden-mesh/MeshCore-lou/releases/latest).
+> flash it, and the console commands to set it up.
 
 **This repository is a fork**, kept by sweden-mesh, of [MeshCore](https://github.com/meshcore-dev/MeshCore)
 and [agessaman's MeshCore Observer](https://github.com/agessaman/MeshCore). It is not the official
